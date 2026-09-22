@@ -1,0 +1,8 @@
+fastapi[standard]
+sqlalchemy
+alembic
+psycopg[binary]
+python-jose[cryptography]
+pwdlib[argon2]
+pydantic-settings
+

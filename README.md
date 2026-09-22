@@ -1,0 +1,28 @@
+# PixelBase
+
+Backend-focused social media platform for learning system design.
+
+## Run locally
+
+```powershell
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+Copy-Item .env.example .env
+docker compose up -d db
+alembic upgrade head
+fastapi dev app/main.py
+```
+
+Open the API documentation at <http://127.0.0.1:8000/docs>.
+
+## Current endpoints
+
+- `POST /api/v1/auth/register` — create an account
+- `POST /api/v1/auth/login` — get a JWT access token
+- `GET /api/v1/auth/me` — get the authenticated user
+- `GET /health` — health check
+
+PostgreSQL runs in Docker and its data is stored in the `postgres_data` Docker volume. Database schema changes are managed with Alembic migrations.
+
+See the [product requirements](docs/prd.md) and [engineering best practices](docs/engineering-best-practices.md).

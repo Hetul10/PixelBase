@@ -1,0 +1,7 @@
+interface:
+  display_name: "Design Workflow"
+  short_description: "Create distinctive, accessible visual designs"
+  brand_color: "#6D5EF7"
+  default_prompt: "Use $design-workflow to turn my brief into a distinctive, accessible visual design."
+policy:
+  allow_implicit_invocation: true
