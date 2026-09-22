@@ -26,7 +26,8 @@ input { width: 100%; margin-bottom: 3px; border: 1px solid var(--line); border-r
 input:focus { border-color: var(--accent); box-shadow: 0 0 0 4px #7b6dff1c; }
 .password-field { position: relative; }
 .password-field input { padding-right: 62px; }
-.password-toggle { position: absolute; top: 50%; right: 8px; min-width: 0; margin: 0; padding: 6px 7px; border-radius: 7px; background: transparent; color: #aaa2ff; font-size: 11px; transform: translateY(-50%); }
+.password-toggle { position: absolute; top: 50%; right: 8px; display: grid; width: 30px; min-width: 0; height: 30px; margin: 0; padding: 6px; place-items: center; border-radius: 50%; background: transparent; color: #aaa2ff; transform: translateY(-50%); }
+.password-toggle svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; }
 .password-toggle:hover:not(:disabled) { background: #7b6dff1c; transform: translateY(-50%); }
 button { margin-top: 12px; border: 0; border-radius: 11px; padding: 15px; background: var(--accent-strong); color: white; cursor: pointer; font: 600 14px 'DM Sans', sans-serif; transition: transform .2s, background .2s; }
 button:hover:not(:disabled) { background: var(--accent); transform: translateY(-1px); }
