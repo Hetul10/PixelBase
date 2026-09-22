@@ -24,6 +24,10 @@ a { color: #aaa2ff; text-decoration: none; }
 a:hover { color: var(--ink); }
 input { width: 100%; margin-bottom: 3px; border: 1px solid var(--line); border-radius: 11px; padding: 14px 15px; background: var(--surface); color: var(--ink); font: inherit; outline: none; transition: border-color .2s, box-shadow .2s; }
 input:focus { border-color: var(--accent); box-shadow: 0 0 0 4px #7b6dff1c; }
+.password-field { position: relative; }
+.password-field input { padding-right: 62px; }
+.password-toggle { position: absolute; top: 50%; right: 8px; min-width: 0; margin: 0; padding: 6px 7px; border-radius: 7px; background: transparent; color: #aaa2ff; font-size: 11px; transform: translateY(-50%); }
+.password-toggle:hover:not(:disabled) { background: #7b6dff1c; transform: translateY(-50%); }
 button { margin-top: 12px; border: 0; border-radius: 11px; padding: 15px; background: var(--accent-strong); color: white; cursor: pointer; font: 600 14px 'DM Sans', sans-serif; transition: transform .2s, background .2s; }
 button:hover:not(:disabled) { background: var(--accent); transform: translateY(-1px); }
 button:disabled { cursor: wait; opacity: .7; }
