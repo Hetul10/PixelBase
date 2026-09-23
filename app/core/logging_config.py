@@ -4,7 +4,8 @@ from pathlib import Path
 
 LOG_DIR = Path(__file__).resolve().parents[2] / "logs"
 BACKEND_LOG_FILE = LOG_DIR / "backend.log"
-FRONTEND_LOG_FILE = LOG_DIR / "frontend.log"
+FRONTEND_LOG_DIR = Path(__file__).resolve().parents[2] / "frontend" / "logs"
+FRONTEND_LOG_FILE = FRONTEND_LOG_DIR / "frontend.log"
 
 COLORS = {
     logging.DEBUG: "\033[36m",    # cyan
@@ -24,6 +25,7 @@ class ConsoleFormatter(logging.Formatter):
 
 def configure_logging():
     LOG_DIR.mkdir(exist_ok=True)
+    FRONTEND_LOG_DIR.mkdir(exist_ok=True)
     root = logging.getLogger()
     root.setLevel(logging.INFO)
     root.handlers.clear()

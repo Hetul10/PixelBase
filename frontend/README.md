@@ -21,6 +21,6 @@ The backend must allow the frontend origin through its `CORS_ORIGINS` setting.
 
 ## Logging
 
-Use `logger.debug()`, `logger.info()`, `logger.warning()`, and `logger.error()` from `src/services/logger.js`. Logs are color-coded in the browser console and sent to the backend into `logs/frontend.log`. Do not include passwords, access tokens, refresh tokens, or other secrets in messages or context.
+Use `logger.debug()`, `logger.info()`, `logger.warning()`, and `logger.error()` from `src/services/logger.js`. Logs are color-coded in the browser console and sent to the backend into `frontend/logs/frontend.log`. Do not include passwords, access tokens, refresh tokens, or other secrets in messages or context.
 
 `App.jsx` only composes pages and shared hooks. New frontend code should stay inside this directory; backend changes belong in the repository backend packages.
