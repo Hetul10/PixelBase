@@ -8,12 +8,14 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.database import get_db
+from app.core.logging_config import get_logger
 from app.users.models import RefreshToken, RevokedAccessToken, User
 from app.users.schemas import RefreshRequest, Token, UserCreate, UserRead
 from app.users.security import create_access_token, create_refresh_token, hash_password, hash_token, verify_password
 
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
+logger = get_logger("pixelbase.auth")
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
 
 
@@ -21,12 +23,14 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
 def register(payload: UserCreate, db: Session = Depends(get_db)):
     existing = db.scalar(select(User).where(or_(User.email == payload.email, User.username == payload.username)))
     if existing:
+        logger.warning("Registration rejected for existing email or username")
         raise HTTPException(status_code=409, detail="Email or username already exists")
 
     user = User(email=payload.email, username=payload.username, hashed_password=hash_password(payload.password))
     db.add(user)
     db.commit()
     db.refresh(user)
+    logger.info("User registered username=%s", user.username)
     return user
 
 
@@ -38,7 +42,9 @@ def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depend
         )
     )
     if not user or not verify_password(form_data.password, user.hashed_password):
+        logger.warning("Login failed identifier=%s", form_data.username)
         raise HTTPException(status_code=401, detail="Incorrect email or password")
+    logger.info("Login succeeded username=%s", user.username)
     return issue_tokens(user, db)
 
 
