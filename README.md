@@ -12,9 +12,6 @@ Copy-Item .env.example .env
 docker compose up -d db
 alembic upgrade head
 fastapi dev app/main.py
-
-# Create/update the local test account (username: admin)
-python -m scripts.seed_admin
 ```
 
 Open the API documentation at <http://127.0.0.1:8000/docs>.
