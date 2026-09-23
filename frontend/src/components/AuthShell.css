@@ -3,6 +3,9 @@
 .intro { margin: 44px 0 30px; }
 .eyebrow { margin: 0 0 14px; color: var(--accent); font-size: 11px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; }
 .subcopy { margin: 18px 0 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.compact-shell { align-items: center; overflow: hidden; padding: 18px; }
+.compact-shell .login-card { margin: 0; padding: clamp(24px, 4vw, 40px); }
+.compact-shell .intro { margin: 32px 0 24px; }
 
 @media (max-height: 760px) {
   .page-shell { padding: 12px; }
@@ -10,4 +13,9 @@
   .intro { margin: 26px 0 18px; }
   h1 { font-size: 40px; }
   .subcopy { margin-top: 12px; }
+}
+
+@media (max-height: 760px) {
+  .compact-shell .login-card { padding: 20px 28px; }
+  .compact-shell .intro { margin: 22px 0 16px; }
 }
