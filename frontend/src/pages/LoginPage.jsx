@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { AuthShell } from '../components/AuthShell';
 import { PasswordToggle } from '../components/PasswordToggle';
 import { login } from '../services/auth';
+import './AuthForm.css';
 export function LoginPage({ onSignedIn }) {
   const [email, setEmail] = useState(''); const [password, setPassword] = useState(''); const [showPassword, setShowPassword] = useState(false); const [status, setStatus] = useState(''); const [busy, setBusy] = useState(false);
   async function submit(event) { event.preventDefault(); setStatus(''); setBusy(true); try { onSignedIn(await login(email, password)); } catch (error) { setStatus(error.message); } finally { setBusy(false); } }

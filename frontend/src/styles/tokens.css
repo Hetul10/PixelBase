@@ -1,0 +1,12 @@
+:root {
+  color-scheme: dark;
+  --ink: #f7f7fb;
+  --muted: #9697ac;
+  --line: #2c2d42;
+  --surface: #11121d;
+  --accent: #7b6dff;
+  --accent-strong: #6555f5;
+  --focus-ring: #7b6dff1c;
+  --danger: #f2b6c7;
+  --card: #10111ce8;
+}

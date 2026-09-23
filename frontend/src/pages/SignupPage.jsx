@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { AuthShell } from '../components/AuthShell';
 import { PasswordToggle } from '../components/PasswordToggle';
 import { register } from '../services/auth';
+import './AuthForm.css';
 const INITIAL_FORM = { email: '', username: '', password: '', confirmPassword: '' };
 export function SignupPage({ onSignedIn }) {
   const [form, setForm] = useState(INITIAL_FORM); const [visible, setVisible] = useState({ password: false, confirmPassword: false }); const [status, setStatus] = useState(''); const [busy, setBusy] = useState(false); const update = (event) => setForm((current) => ({ ...current, [event.target.name]: event.target.value }));
