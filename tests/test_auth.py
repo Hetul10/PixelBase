@@ -1,3 +1,6 @@
+from app.core.config import settings
+
+
 def register(client, email="person@example.com", username="person", password="correct-password"):
     return client.post(
         "/api/v1/auth/register",
@@ -39,8 +42,13 @@ def test_registration_rejects_duplicate_username(client):
 
 def test_login_accepts_email_and_username(client):
     register(client)
-    assert login(client, "person@example.com").status_code == 200
-    assert login(client, "person").status_code == 200
+    email_login = login(client, "person@example.com")
+    username_login = login(client, "person")
+    assert email_login.status_code == 200
+    assert username_login.status_code == 200
+    assert email_login.json()["token_type"] == "bearer"
+    assert email_login.json()["access_token"]
+    assert email_login.json()["refresh_token"]
 
 
 def test_login_rejects_invalid_credentials(client):
@@ -61,3 +69,105 @@ def test_protected_me_accepts_valid_access_token(client):
     response = client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"})
     assert response.status_code == 200
     assert response.json()["email"] == "person@example.com"
+
+
+def test_refresh_rotates_refresh_token_and_issues_a_new_access_token(client):
+    register(client)
+    original_tokens = login(client).json()
+
+    response = client.post(
+        "/api/v1/auth/refresh",
+        json={"refresh_token": original_tokens["refresh_token"]},
+    )
+
+    assert response.status_code == 200
+    refreshed_tokens = response.json()
+    assert refreshed_tokens["access_token"] != original_tokens["access_token"]
+    assert refreshed_tokens["refresh_token"] != original_tokens["refresh_token"]
+    assert client.get(
+        "/api/v1/auth/me",
+        headers={"Authorization": f"Bearer {refreshed_tokens['access_token']}"},
+    ).status_code == 200
+
+
+def test_refresh_rejects_a_replayed_refresh_token(client):
+    register(client)
+    refresh_token = login(client).json()["refresh_token"]
+    assert client.post("/api/v1/auth/refresh", json={"refresh_token": refresh_token}).status_code == 200
+
+    response = client.post("/api/v1/auth/refresh", json={"refresh_token": refresh_token})
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Invalid or expired refresh token"
+
+
+def test_refresh_rejects_an_unknown_refresh_token(client):
+    response = client.post(
+        "/api/v1/auth/refresh",
+        json={"refresh_token": "not-a-real-refresh-token"},
+    )
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Invalid or expired refresh token"
+
+
+def test_refresh_rejects_an_expired_refresh_token(client, monkeypatch):
+    monkeypatch.setattr(settings, "refresh_token_expire_days", -1)
+    register(client)
+    refresh_token = login(client).json()["refresh_token"]
+
+    response = client.post("/api/v1/auth/refresh", json={"refresh_token": refresh_token})
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Invalid or expired refresh token"
+
+
+def test_logout_revokes_refresh_and_access_tokens(client):
+    register(client)
+    tokens = login(client).json()
+    headers = {"Authorization": f"Bearer {tokens['access_token']}"}
+
+    response = client.post(
+        "/api/v1/auth/logout",
+        headers=headers,
+        json={"refresh_token": tokens["refresh_token"]},
+    )
+
+    assert response.status_code == 204
+    assert response.content == b""
+    assert client.get("/api/v1/auth/me", headers=headers).status_code == 401
+    assert client.post(
+        "/api/v1/auth/refresh",
+        json={"refresh_token": tokens["refresh_token"]},
+    ).status_code == 401
+
+
+def test_logout_requires_an_access_token(client):
+    register(client)
+    refresh_token = login(client).json()["refresh_token"]
+
+    response = client.post(
+        "/api/v1/auth/logout",
+        json={"refresh_token": refresh_token},
+    )
+
+    assert response.status_code == 401
+
+
+def test_logout_requires_a_refresh_token(client):
+    register(client)
+    access_token = login(client).json()["access_token"]
+
+    response = client.post(
+        "/api/v1/auth/logout",
+        headers={"Authorization": f"Bearer {access_token}"},
+        json={},
+    )
+
+    assert response.status_code == 422
+
+
+def test_refresh_requires_a_non_empty_refresh_token(client):
+    response = client.post("/api/v1/auth/refresh", json={"refresh_token": ""})
+
+    assert response.status_code == 422

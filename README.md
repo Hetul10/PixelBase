@@ -14,6 +14,12 @@ alembic upgrade head
 fastapi dev app/main.py
 ```
 
+To run the backend directly with Uvicorn:
+
+```powershell
+uvicorn app.main:app --reload
+```
+
 Open the API documentation at <http://127.0.0.1:8000/docs>.
 
 ## Current endpoints
