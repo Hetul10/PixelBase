@@ -1,0 +1,2 @@
+.default-avatar-initials span { display: grid; width: 100%; aspect-ratio: 1; place-items: center; border-radius: 50%; background: linear-gradient(145deg, #897cff, #4b3bc4); color: white; font-size: 18px; font-weight: 800; }
+.crop-viewport { cursor: grab; touch-action: none; }.crop-viewport:active { cursor: grabbing; }.crop-help { margin: 13px 0 0; color: var(--muted); font-size: 11px; text-align: center; }
