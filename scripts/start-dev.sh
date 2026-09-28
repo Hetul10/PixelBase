@@ -13,6 +13,15 @@ else
   PYTHON="python"
 fi
 
+echo "Starting PostgreSQL and MinIO..."
+docker compose up -d db minio
+
+echo "Applying database migrations..."
+(cd "$PROJECT_ROOT" && "$PYTHON" -m alembic upgrade head)
+
+echo "Seeding default avatars into MinIO..."
+(cd "$PROJECT_ROOT" && "$PYTHON" scripts/seed-default-avatars.py)
+
 cleanup() {
   trap - INT TERM EXIT
   [[ -n "${BACKEND_PID:-}" ]] && kill "$BACKEND_PID" 2>/dev/null || true

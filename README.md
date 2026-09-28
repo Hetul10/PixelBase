@@ -38,6 +38,12 @@ On Windows PowerShell, use the native launcher instead:
 .\scripts\start-dev.ps1
 ```
 
+The launcher starts PostgreSQL and MinIO, applies migrations, seeds the default animal avatars, and then starts the API and frontend. To seed only the defaults:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\seed-default-avatars.py
+```
+
 To run the backend directly with Uvicorn:
 
 ```powershell
