@@ -14,6 +14,21 @@ alembic upgrade head
 fastapi dev app/main.py
 ```
 
+To start the backend and frontend together from Git Bash, WSL, or another Bash shell:
+
+```bash
+bash scripts/start-dev.sh
+```
+
+The backend runs at <http://127.0.0.1:8000> and the frontend runs at <http://localhost:5173>.
+Press `Ctrl+C` to stop both servers.
+
+On Windows PowerShell, use the native launcher instead:
+
+```powershell
+.\scripts\start-dev.ps1
+```
+
 To run the backend directly with Uvicorn:
 
 ```powershell
@@ -27,6 +42,8 @@ Open the API documentation at <http://127.0.0.1:8000/docs>.
 - `POST /api/v1/auth/register` — create an account
 - `POST /api/v1/auth/login` — get a JWT access token
 - `GET /api/v1/auth/me` — get the authenticated user
+- `GET /api/v1/profile` — read the authenticated user's profile
+- `PATCH /api/v1/profile` — update the authenticated user's username or bio
 - `GET /health` — health check
 
 PostgreSQL runs in Docker and its data is stored in the `postgres_data` Docker volume. Database schema changes are managed with Alembic migrations.
