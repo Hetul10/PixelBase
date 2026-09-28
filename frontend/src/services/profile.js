@@ -25,3 +25,10 @@ export function uploadAvatar(auth, file) {
     body,
   });
 }
+
+export function chooseDefaultAvatar(auth, name) {
+  return apiRequest(`/profile/avatar/default/${name}`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${auth.access_token}` },
+  });
+}

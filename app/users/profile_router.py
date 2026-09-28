@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.storage import delete_object, read_object, upload_object
+from app.core.storage import copy_object
 from app.users.models import User
 from app.users.router import get_current_user
 from app.users.schemas import ProfileUpdate, UserRead
@@ -17,6 +18,7 @@ from app.users.schemas import ProfileUpdate, UserRead
 router = APIRouter(prefix="/api/v1/profile", tags=["profile"])
 ALLOWED_AVATAR_TYPES = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/gif": ".gif"}
 MAX_AVATAR_BYTES = 5 * 1024 * 1024
+DEFAULT_AVATAR_NAMES = {"cat", "fox", "bear", "dog"}
 
 
 @router.get("", response_model=UserRead)
@@ -86,3 +88,28 @@ def read_avatar(object_key: str):
     except (BotoCoreError, ClientError) as exc:
         raise HTTPException(status_code=404, detail="Avatar not found") from exc
     return StreamingResponse(stored["Body"], media_type=stored.get("ContentType", "application/octet-stream"))
+
+
+@router.post("/avatar/default/{name}", response_model=UserRead)
+def choose_default_avatar(
+    name: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if name not in DEFAULT_AVATAR_NAMES:
+        raise HTTPException(status_code=404, detail="Default avatar not found")
+    object_key = f"avatars/{uuid4().hex}.svg"
+    try:
+        copy_object(f"defaults/{name}.svg", object_key)
+    except (BotoCoreError, ClientError) as exc:
+        raise HTTPException(status_code=503, detail="Avatar storage is unavailable") from exc
+    previous_url = current_user.avatar_url
+    current_user.avatar_url = f"/api/v1/profile/avatar/{object_key}"
+    db.commit()
+    db.refresh(current_user)
+    if previous_url and previous_url.startswith("/api/v1/profile/avatar/"):
+        try:
+            delete_object(previous_url.rsplit("/avatar/", 1)[1])
+        except (BotoCoreError, ClientError):
+            pass
+    return current_user
