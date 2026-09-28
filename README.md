@@ -21,7 +21,7 @@ docker compose up -d minio
 ```
 
 MinIO's API is available at <http://127.0.0.1:9000> and its console at <http://127.0.0.1:9001>.
-The local credentials are `minioadmin` / `minioadmin`; the application creates the `pixelbase` bucket on the first avatar upload.
+The local credentials are `minioadmin` / `minioadmin`. Set `MINIO_LICENSE_PATH` in `.env` to your AIStor license path; Compose mounts it read-only and starts the licensed container. The application creates the `pixelbase` bucket on the first avatar upload.
 
 To start the backend and frontend together from Git Bash, WSL, or another Bash shell:
 
