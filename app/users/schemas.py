@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
 
 
 class UserCreate(BaseModel):
@@ -17,6 +17,19 @@ class UserRead(BaseModel):
     username: str
     bio: str | None
     created_at: datetime
+
+
+class ProfileUpdate(BaseModel):
+    username: str | None = Field(default=None, min_length=3, max_length=30, pattern=r"^[a-zA-Z0-9_.]+$")
+    bio: str | None = Field(default=None, max_length=150)
+
+    @model_validator(mode="after")
+    def require_a_profile_field(self):
+        if not self.model_fields_set:
+            raise ValueError("At least one profile field is required")
+        if "username" in self.model_fields_set and self.username is None:
+            raise ValueError("Username cannot be null")
+        return self
 
 
 class Token(BaseModel):

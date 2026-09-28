@@ -6,6 +6,7 @@ from app.core.logging_config import configure_logging
 from app.core.log_router import router as log_router
 from app.users import models  # noqa: F401
 from app.users.router import router as users_router
+from app.users.profile_router import router as profile_router
 
 configure_logging()
 app = FastAPI(title="PixelBase API", version="0.1.0")
@@ -17,6 +18,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.include_router(users_router)
+app.include_router(profile_router)
 app.include_router(log_router)
 
 
