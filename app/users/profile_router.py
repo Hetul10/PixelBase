@@ -8,8 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.storage import delete_object, read_object, upload_object
-from app.core.storage import copy_object
+from app.core.storage import copy_object, delete_object, read_object, seed_default_avatars, upload_object
 from app.users.models import User
 from app.users.router import get_current_user
 from app.users.schemas import ProfileUpdate, UserRead
@@ -73,7 +72,7 @@ def upload_avatar(
     db.commit()
     db.refresh(current_user)
 
-    if previous_url and previous_url.startswith("/api/v1/profile/avatar/"):
+    if previous_url and previous_url.startswith("/api/v1/profile/avatar/avatars/"):
         try:
             delete_object(previous_url.rsplit("/avatar/", 1)[1])
         except (BotoCoreError, ClientError):
@@ -86,7 +85,14 @@ def read_avatar(object_key: str):
     try:
         stored = read_object(object_key)
     except (BotoCoreError, ClientError) as exc:
-        raise HTTPException(status_code=404, detail="Avatar not found") from exc
+        if object_key.startswith("defaults/"):
+            try:
+                seed_default_avatars()
+                stored = read_object(object_key)
+            except Exception:
+                raise HTTPException(status_code=404, detail="Avatar not found") from exc
+        else:
+            raise HTTPException(status_code=404, detail="Avatar not found") from exc
     return StreamingResponse(stored["Body"], media_type=stored.get("ContentType", "application/octet-stream"))
 
 
@@ -101,13 +107,17 @@ def choose_default_avatar(
     object_key = f"avatars/{uuid4().hex}.svg"
     try:
         copy_object(f"defaults/{name}.svg", object_key)
-    except (BotoCoreError, ClientError) as exc:
-        raise HTTPException(status_code=503, detail="Avatar storage is unavailable") from exc
+    except (BotoCoreError, ClientError):
+        try:
+            seed_default_avatars()
+            copy_object(f"defaults/{name}.svg", object_key)
+        except (BotoCoreError, ClientError) as exc:
+            raise HTTPException(status_code=503, detail="Avatar storage is unavailable") from exc
     previous_url = current_user.avatar_url
     current_user.avatar_url = f"/api/v1/profile/avatar/{object_key}"
     db.commit()
     db.refresh(current_user)
-    if previous_url and previous_url.startswith("/api/v1/profile/avatar/"):
+    if previous_url and previous_url.startswith("/api/v1/profile/avatar/avatars/"):
         try:
             delete_object(previous_url.rsplit("/avatar/", 1)[1])
         except (BotoCoreError, ClientError):

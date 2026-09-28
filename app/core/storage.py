@@ -32,6 +32,8 @@ def upload_object(key: str, contents: bytes, content_type: str) -> None:
 
 
 def delete_object(key: str) -> None:
+    if key.startswith("defaults/"):
+        return
     client().delete_object(Bucket=settings.minio_bucket, Key=key)
 
 
@@ -50,10 +52,6 @@ def read_object(key: str):
 
 
 def seed_default_avatars() -> None:
-    global _seed_attempted
-    if _seed_attempted:
-        return
-    _seed_attempted = True
     storage = client()
     ensure_bucket(storage)
     assets = __import__("pathlib").Path(__file__).resolve().parents[1] / "assets" / "default_avatars"
