@@ -38,7 +38,7 @@ On Windows PowerShell, use the native launcher instead:
 .\scripts\start-dev.ps1
 ```
 
-The launcher starts PostgreSQL and MinIO, applies migrations, seeds the default animal avatars, and then starts the API and frontend. To seed only the defaults:
+The launcher only starts the API and frontend. Start PostgreSQL and MinIO, apply migrations, and seed defaults separately when needed:
 
 ```powershell
 .\.venv\Scripts\python.exe scripts\seed-default-avatars.py

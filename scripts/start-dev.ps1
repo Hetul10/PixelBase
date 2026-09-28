@@ -8,18 +8,6 @@ if (-not (Test-Path $Python)) {
     $Python = 'python'
 }
 
-Write-Host 'Starting PostgreSQL and MinIO...'
-docker compose up -d db minio
-if ($LASTEXITCODE -ne 0) { throw 'Could not start Docker services. Make sure Docker Desktop is running and the MinIO image registry is accessible.' }
-
-Write-Host 'Applying database migrations...'
-& $Python -m alembic upgrade head
-if ($LASTEXITCODE -ne 0) { throw 'Database migration failed.' }
-
-Write-Host 'Seeding default avatars into MinIO...'
-& $Python scripts/seed-default-avatars.py
-if ($LASTEXITCODE -ne 0) { throw 'Default avatar seeding failed. Check that MinIO is running.' }
-
 Write-Host 'Starting PixelBase backend at http://127.0.0.1:8000'
 $Backend = Start-Process -FilePath $Python `
     -ArgumentList @('-m', 'uvicorn', 'app.main:app', '--reload') `
