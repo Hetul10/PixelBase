@@ -16,6 +16,7 @@ class UserRead(BaseModel):
     email: EmailStr
     username: str
     bio: str | None
+    avatar_url: str | None
     created_at: datetime
 
 

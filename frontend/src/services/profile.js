@@ -15,3 +15,13 @@ export function updateProfile(auth, profile) {
     body: JSON.stringify(profile),
   });
 }
+
+export function uploadAvatar(auth, file) {
+  const body = new FormData();
+  body.append('file', file);
+  return apiRequest('/profile/avatar', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${auth.access_token}` },
+    body,
+  });
+}

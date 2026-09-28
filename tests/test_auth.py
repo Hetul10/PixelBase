@@ -231,3 +231,26 @@ def test_profile_update_rejects_duplicate_username(client):
 
     assert response.status_code == 409
     assert response.json()["detail"] == "Username already exists"
+
+
+def test_profile_avatar_upload_returns_avatar_url(client):
+    register(client)
+    token = login(client).json()["access_token"]
+    response = client.post(
+        "/api/v1/profile/avatar",
+        headers={"Authorization": f"Bearer {token}"},
+        files={"file": ("avatar.png", b"fake image bytes", "image/png")},
+    )
+    assert response.status_code == 200
+    assert response.json()["avatar_url"].startswith("/uploads/avatars/")
+
+
+def test_profile_avatar_upload_rejects_non_images(client):
+    register(client)
+    token = login(client).json()["access_token"]
+    response = client.post(
+        "/api/v1/profile/avatar",
+        headers={"Authorization": f"Bearer {token}"},
+        files={"file": ("notes.txt", b"not an image", "text/plain")},
+    )
+    assert response.status_code == 415
