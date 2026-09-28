@@ -233,7 +233,10 @@ def test_profile_update_rejects_duplicate_username(client):
     assert response.json()["detail"] == "Username already exists"
 
 
-def test_profile_avatar_upload_returns_avatar_url(client):
+def test_profile_avatar_upload_returns_avatar_url(client, monkeypatch):
+    from app.users import profile_router
+
+    monkeypatch.setattr(profile_router, "upload_object", lambda key, contents, content_type: None)
     register(client)
     token = login(client).json()["access_token"]
     response = client.post(
@@ -242,7 +245,7 @@ def test_profile_avatar_upload_returns_avatar_url(client):
         files={"file": ("avatar.png", b"fake image bytes", "image/png")},
     )
     assert response.status_code == 200
-    assert response.json()["avatar_url"].startswith("/uploads/avatars/")
+    assert response.json()["avatar_url"].startswith("/api/v1/profile/avatar/avatars/")
 
 
 def test_profile_avatar_upload_rejects_non_images(client):

@@ -12,6 +12,10 @@ class Settings(BaseSettings):
     admin_username: str = "admin"
     admin_email: str = "admin@pixelbase.local"
     admin_password: str = ""
+    minio_endpoint: str = "http://127.0.0.1:9000"
+    minio_access_key: str = "minioadmin"
+    minio_secret_key: str = "minioadmin"
+    minio_bucket: str = "pixelbase"
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

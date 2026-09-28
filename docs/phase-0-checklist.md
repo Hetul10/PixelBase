@@ -76,11 +76,11 @@ The project has a working backend foundation, PostgreSQL database, user registra
 - [ ] Add profile read endpoint.
 - [ ] Add profile update endpoint for bio and username.
 - [ ] Enforce username uniqueness at both validation and database levels.
-- [ ] Add avatar upload/storage implementation.
+- [x] Add avatar upload/storage implementation.
   - **Decision:** Use MinIO as the local Docker-based S3-compatible object store; store avatar object keys/media references in PostgreSQL, not image blobs.
-- [ ] Add avatar URL or media reference to the API response.
-- [ ] Add profile page in React.
-- [ ] Add profile editing UI.
+- [x] Add avatar URL or media reference to the API response.
+- [x] Add profile page in React.
+- [x] Add profile editing UI.
 
 ### Authentication completion
 

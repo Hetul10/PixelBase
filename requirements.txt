@@ -2,6 +2,7 @@ fastapi[standard]
 uvicorn[standard]
 sqlalchemy
 alembic
+boto3
 psycopg[binary]
 python-jose[cryptography]
 pwdlib[argon2]

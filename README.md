@@ -14,6 +14,15 @@ alembic upgrade head
 fastapi dev app/main.py
 ```
 
+Avatar files use the local MinIO S3-compatible object store. Start it with:
+
+```powershell
+docker compose up -d minio
+```
+
+MinIO's API is available at <http://127.0.0.1:9000> and its console at <http://127.0.0.1:9001>.
+The local credentials are `minioadmin` / `minioadmin`; the application creates the `pixelbase` bucket on the first avatar upload.
+
 To start the backend and frontend together from Git Bash, WSL, or another Bash shell:
 
 ```bash

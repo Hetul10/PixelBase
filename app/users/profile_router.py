@@ -1,20 +1,20 @@
-from pathlib import Path
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import StreamingResponse
+from botocore.exceptions import BotoCoreError, ClientError
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.storage import delete_object, read_object, upload_object
 from app.users.models import User
 from app.users.router import get_current_user
 from app.users.schemas import ProfileUpdate, UserRead
 
 
 router = APIRouter(prefix="/api/v1/profile", tags=["profile"])
-UPLOAD_DIR = Path(__file__).resolve().parents[2] / "uploads" / "avatars"
 ALLOWED_AVATAR_TYPES = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/gif": ".gif"}
 MAX_AVATAR_BYTES = 5 * 1024 * 1024
 
@@ -61,25 +61,28 @@ def upload_avatar(
     if len(contents) > MAX_AVATAR_BYTES:
         raise HTTPException(status_code=413, detail="Avatar must be 5 MB or smaller")
 
-    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-    filename = f"{uuid4().hex}{extension}"
-    destination = UPLOAD_DIR / filename
-    destination.write_bytes(contents)
+    object_key = f"avatars/{uuid4().hex}{extension}"
+    try:
+        upload_object(object_key, contents, file.content_type)
+    except (BotoCoreError, ClientError) as exc:
+        raise HTTPException(status_code=503, detail="Avatar storage is unavailable") from exc
     previous_url = current_user.avatar_url
-    current_user.avatar_url = f"/uploads/avatars/{filename}"
+    current_user.avatar_url = f"/api/v1/profile/avatar/{object_key}"
     db.commit()
     db.refresh(current_user)
 
-    if previous_url and previous_url.startswith("/uploads/avatars/"):
-        previous_file = UPLOAD_DIR / Path(previous_url).name
-        if previous_file != destination and previous_file.exists():
-            previous_file.unlink()
+    if previous_url and previous_url.startswith("/api/v1/profile/avatar/"):
+        try:
+            delete_object(previous_url.rsplit("/avatar/", 1)[1])
+        except (BotoCoreError, ClientError):
+            pass
     return current_user
 
 
-@router.get("/avatar/{filename}")
-def read_avatar(filename: str):
-    avatar = UPLOAD_DIR / Path(filename).name
-    if not avatar.is_file():
-        raise HTTPException(status_code=404, detail="Avatar not found")
-    return FileResponse(avatar)
+@router.get("/avatar/{object_key:path}")
+def read_avatar(object_key: str):
+    try:
+        stored = read_object(object_key)
+    except (BotoCoreError, ClientError) as exc:
+        raise HTTPException(status_code=404, detail="Avatar not found") from exc
+    return StreamingResponse(stored["Body"], media_type=stored.get("ContentType", "application/octet-stream"))
