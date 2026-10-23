@@ -32,3 +32,7 @@ export function chooseDefaultAvatar(auth, name) {
     headers: { Authorization: `Bearer ${auth.access_token}` },
   });
 }
+
+export function getDefaultAvatar(name) {
+  return fetch(`/api/v1/profile/avatar/defaults/${name}.svg`);
+}

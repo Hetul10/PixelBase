@@ -6,7 +6,7 @@ Phase 0 is the foundation milestone from the [product requirements](prd.md). Thi
 
 **Overall status: In progress**
 
-The project has a working backend foundation, PostgreSQL database, user registration/login API, refresh-token rotation and revocation, and a React authentication flow with a temporary signed-in home page. Profile functionality, automated tests, and production deployment work are still pending. Password reset and email verification are intentionally deferred until email delivery infrastructure is selected and configured.
+The project has a working backend foundation, PostgreSQL database, user registration/login API, refresh-token rotation and revocation, profile read/update functionality, and a React authentication and profile flow. Production deployment work and frontend component tests are still pending. Password reset and email verification are intentionally deferred until email delivery infrastructure is selected and configured.
 
 ## Completed
 
@@ -63,7 +63,7 @@ The project has a working backend foundation, PostgreSQL database, user registra
 
 ### Quality and operations
 
-- [ ] Automated backend tests are not yet established.
+- [x] Automated backend tests established; the current suite passes with 25 tests.
 - [ ] Frontend component and interaction tests are not yet established.
 - [ ] API error/loading states need a final UX pass.
 - [ ] Production frontend serving and deployment configuration are pending.
@@ -73,9 +73,9 @@ The project has a working backend foundation, PostgreSQL database, user registra
 
 ### Profile
 
-- [ ] Add profile read endpoint.
-- [ ] Add profile update endpoint for bio and username.
-- [ ] Enforce username uniqueness at both validation and database levels.
+- [x] Add profile read endpoint.
+- [x] Add profile update endpoint for bio and username.
+- [x] Enforce username uniqueness at both validation and database levels.
 - [x] Add avatar upload/storage implementation.
   - **Decision:** Use MinIO as the local Docker-based S3-compatible object store; store avatar object keys/media references in PostgreSQL, not image blobs.
 - [x] Add avatar URL or media reference to the API response.
@@ -88,17 +88,15 @@ The project has a working backend foundation, PostgreSQL database, user registra
 - [x] Implement refresh tokens and token rotation/expiry handling.
 - [x] Add logout flow.
 - [x] Add protected-route behavior.
-- [ ] Add automated tests for registration, login, duplicate accounts, invalid credentials, and protected endpoints.
+- [x] Add automated tests for registration, login, duplicate accounts, invalid credentials, and protected endpoints.
 - [ ] **Deferred:** Add password reset and email verification after email delivery infrastructure is selected and configured.
 
 ## Recommended next order
 
-1. Add backend tests for the authentication behavior that already exists.
-2. Complete access-token handling in the React app and add a signed-in landing page.
-3. Implement profile read/update endpoints.
-4. Add avatar upload handling using the selected MinIO/S3-compatible storage strategy.
-5. Build the profile screen and profile editing UI.
-6. Re-run the full Phase 0 checklist before starting Phase 1 content features.
+1. Add frontend component and interaction tests.
+2. Complete production frontend serving and deployment configuration.
+3. Configure CORS and production environment settings for separate deployment.
+4. Re-run the full Phase 0 checklist before starting Phase 1 content features.
 
 ## Verification commands
 

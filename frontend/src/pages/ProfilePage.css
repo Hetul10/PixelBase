@@ -36,3 +36,10 @@
 .profile-status { color: var(--muted); }
 @media (max-width: 720px) { .profile-layout { grid-template-columns: 1fr; align-items: start; gap: 40px; padding-top: 48px; }.avatar-button { margin-bottom: 27px; }.profile-avatar { width: 86px; height: 86px; border-width: 5px; font-size: 23px; }.avatar-edit-indicator { right: 0; bottom: 0; width: 27px; height: 27px; border-width: 2px; }.profile-stats { margin-top: 32px; } }
 @media (max-width: 460px) { .profile-layout { padding: 35px 18px 55px; }.profile-home-link { font-size: 0; }.profile-home-link span { font-size: 21px; }.profile-hero h1 { font-size: 44px; } }
+.ui-icon { width: 18px; height: 18px; display: block; }
+.avatar-button:focus-visible { outline: 3px solid var(--accent); outline-offset: 5px; }
+.avatar-edit-indicator .ui-icon { width: 15px; height: 15px; }
+.profile-home-link { display: inline-flex; align-items: center; gap: 8px; }
+.profile-home-link .ui-icon { width: 16px; height: 16px; }
+.edit-mark .ui-icon { width: 20px; height: 20px; }
+.profile-form button .ui-icon { float: right; margin-left: 8px; }

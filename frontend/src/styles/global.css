@@ -5,5 +5,6 @@ html, body, #root { width: 100%; min-width: 320px; min-height: 100%; margin: 0; 
 body { background: #0b0c14; color: var(--ink); font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
 a { color: #aaa2ff; text-decoration: none; }
 a:hover { color: var(--ink); }
+button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 h1 { margin: 0; font-size: clamp(40px, 9vw, 58px); letter-spacing: -.07em; line-height: .96; }
 h1 em { color: #b9b2ff; font-family: Georgia, 'Times New Roman', serif; font-weight: 600; letter-spacing: -.08em; }

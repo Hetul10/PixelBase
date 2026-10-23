@@ -6,6 +6,7 @@
 .login-form button[type="submit"]:hover:not(:disabled) { background: var(--accent); transform: translateY(-1px); }
 .login-form button[type="submit"]:disabled { cursor: wait; opacity: .7; }
 .login-form button[type="submit"] span { margin-left: 8px; font-size: 18px; vertical-align: -1px; }
+.login-form button[type="submit"] .ui-icon { display: inline-block; width: 18px; height: 18px; margin-left: 8px; vertical-align: -5px; }
 .login-form .form-message { min-height: 18px; margin: 3px 0 0; color: var(--danger); font-size: 12px; }
 .login-form .form-message.success { color: #9be0bd; }
 .signup { margin: 24px 0 0; color: var(--muted); font-size: 13px; text-align: center; }
