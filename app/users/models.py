@@ -5,6 +5,8 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
 
+DEFAULT_AVATAR_URL = "/api/v1/profile/avatar/defaults/cat.svg"
+
 
 class User(Base):
     __tablename__ = "users"
@@ -14,6 +16,7 @@ class User(Base):
     username: Mapped[str] = mapped_column(String(30), unique=True, index=True)
     hashed_password: Mapped[str] = mapped_column(String(255))
     bio: Mapped[str | None] = mapped_column(String(150), nullable=True)
+    avatar_url: Mapped[str | None] = mapped_column(String(255), nullable=True, default=DEFAULT_AVATAR_URL)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

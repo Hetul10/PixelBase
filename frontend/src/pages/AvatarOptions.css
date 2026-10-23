@@ -1,0 +1,5 @@
+.default-avatar-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.default-avatar-initials { background: linear-gradient(145deg, #f2b56f, #df7189); color: #281b29; font-size: 18px; font-weight: 800; line-height: 1; }
+.default-avatar-initials:hover { background: linear-gradient(145deg, #f2b56f, #df7189); }
+.default-avatar-initials span { pointer-events: none; }
+.crop-viewport { cursor: grab; touch-action: none; }.crop-viewport:active { cursor: grabbing; }.crop-help { margin: 13px 0 0; color: var(--muted); font-size: 11px; text-align: center; }

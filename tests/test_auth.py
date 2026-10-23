@@ -1,3 +1,4 @@
+import pytest
 from app.core.config import settings
 
 
@@ -171,3 +172,88 @@ def test_refresh_requires_a_non_empty_refresh_token(client):
     response = client.post("/api/v1/auth/refresh", json={"refresh_token": ""})
 
     assert response.status_code == 422
+
+
+def test_profile_read_requires_authentication(client):
+    assert client.get("/api/v1/profile").status_code == 401
+
+
+def test_profile_read_returns_the_authenticated_user(client):
+    register(client)
+    token = login(client).json()["access_token"]
+
+    response = client.get("/api/v1/profile", headers={"Authorization": f"Bearer {token}"})
+
+    assert response.status_code == 200
+    assert response.json()["username"] == "person"
+    assert response.json()["bio"] is None
+
+
+def test_profile_update_changes_username_and_bio(client):
+    register(client)
+    token = login(client).json()["access_token"]
+
+    response = client.patch(
+        "/api/v1/profile",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"username": "new_person", "bio": "Learning in public."},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["username"] == "new_person"
+    assert response.json()["bio"] == "Learning in public."
+
+
+@pytest.mark.parametrize("payload", [{"username": "ab"}, {"username": "not valid"}, {"bio": "x" * 151}])
+def test_profile_update_validates_username_and_bio(client, payload):
+    register(client)
+    token = login(client).json()["access_token"]
+
+    response = client.patch(
+        "/api/v1/profile",
+        headers={"Authorization": f"Bearer {token}"},
+        json=payload,
+    )
+
+    assert response.status_code == 422
+
+
+def test_profile_update_rejects_duplicate_username(client):
+    register(client)
+    register(client, email="other@example.com", username="other")
+    token = login(client).json()["access_token"]
+
+    response = client.patch(
+        "/api/v1/profile",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"username": "other"},
+    )
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == "Username already exists"
+
+
+def test_profile_avatar_upload_returns_avatar_url(client, monkeypatch):
+    from app.users import profile_router
+
+    monkeypatch.setattr(profile_router, "upload_object", lambda key, contents, content_type: None)
+    register(client)
+    token = login(client).json()["access_token"]
+    response = client.post(
+        "/api/v1/profile/avatar",
+        headers={"Authorization": f"Bearer {token}"},
+        files={"file": ("avatar.png", b"fake image bytes", "image/png")},
+    )
+    assert response.status_code == 200
+    assert response.json()["avatar_url"].startswith("/api/v1/profile/avatar/avatars/")
+
+
+def test_profile_avatar_upload_rejects_non_images(client):
+    register(client)
+    token = login(client).json()["access_token"]
+    response = client.post(
+        "/api/v1/profile/avatar",
+        headers={"Authorization": f"Bearer {token}"},
+        files={"file": ("notes.txt", b"not an image", "text/plain")},
+    )
+    assert response.status_code == 415

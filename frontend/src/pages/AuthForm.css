@@ -1,13 +1,14 @@
 .login-form { display: grid; gap: clamp(7px, 1.5vw, 9px); }
-label { color: #d8d8e6; font-size: 12px; font-weight: 600; }
-input { width: 100%; margin-bottom: 3px; border: 1px solid var(--line); border-radius: 11px; padding: clamp(12px, 2.5vw, 14px) 15px; background: var(--surface); color: var(--ink); font: inherit; outline: none; transition: border-color .2s, box-shadow .2s; }
-input:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--focus-ring); }
-button { margin-top: 12px; border: 0; border-radius: 11px; padding: clamp(13px, 2.5vw, 15px); background: var(--accent-strong); color: white; cursor: pointer; font: 600 14px Inter, ui-sans-serif, system-ui, sans-serif; transition: transform .2s, background .2s; }
-button:hover:not(:disabled) { background: var(--accent); transform: translateY(-1px); }
-button:disabled { cursor: wait; opacity: .7; }
-button span { margin-left: 8px; font-size: 18px; vertical-align: -1px; }
-.form-message { min-height: 18px; margin: 3px 0 0; color: var(--danger); font-size: 12px; }
-.form-message.success { color: #9be0bd; }
+.login-form label { color: #d8d8e6; font-size: 12px; font-weight: 600; }
+.login-form input { width: 100%; margin-bottom: 3px; border: 1px solid var(--line); border-radius: 11px; padding: clamp(12px, 2.5vw, 14px) 15px; background: var(--surface); color: var(--ink); font: inherit; outline: none; transition: border-color .2s, box-shadow .2s; }
+.login-form input:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--focus-ring); }
+.login-form button[type="submit"] { margin-top: 12px; border: 0; border-radius: 11px; padding: clamp(13px, 2.5vw, 15px); background: var(--accent-strong); color: white; cursor: pointer; font: 600 14px Inter, ui-sans-serif, system-ui, sans-serif; transition: transform .2s, background .2s; }
+.login-form button[type="submit"]:hover:not(:disabled) { background: var(--accent); transform: translateY(-1px); }
+.login-form button[type="submit"]:disabled { cursor: wait; opacity: .7; }
+.login-form button[type="submit"] span { margin-left: 8px; font-size: 18px; vertical-align: -1px; }
+.login-form button[type="submit"] .ui-icon { display: inline-block; width: 18px; height: 18px; margin-left: 8px; vertical-align: -5px; }
+.login-form .form-message { min-height: 18px; margin: 3px 0 0; color: var(--danger); font-size: 12px; }
+.login-form .form-message.success { color: #9be0bd; }
 .signup { margin: 24px 0 0; color: var(--muted); font-size: 13px; text-align: center; }
 
 @media (max-height: 760px) {

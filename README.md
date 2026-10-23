@@ -14,6 +14,15 @@ alembic upgrade head
 fastapi dev app/main.py
 ```
 
+Avatar files use the local MinIO S3-compatible object store. Start it with:
+
+```powershell
+docker compose up -d minio
+```
+
+MinIO's API is available at <http://127.0.0.1:9000> and its console at <http://127.0.0.1:9001>.
+The local credentials are `minioadmin` / `minioadmin`. Set `MINIO_LICENSE_PATH` in `.env` to your AIStor license path; Compose mounts it read-only and starts the licensed container. The application creates the `pixelbase` bucket on the first avatar upload.
+
 To start the backend and frontend together from Git Bash, WSL, or another Bash shell:
 
 ```bash
@@ -27,6 +36,12 @@ On Windows PowerShell, use the native launcher instead:
 
 ```powershell
 .\scripts\start-dev.ps1
+```
+
+The launcher only starts the API and frontend. Start PostgreSQL and MinIO, apply migrations, and seed defaults separately when needed:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\seed-default-avatars.py
 ```
 
 To run the backend directly with Uvicorn:
