@@ -14,6 +14,7 @@ export function SignupPage({ onSignedIn }) {
 
   function update(event) {
     setForm((current) => ({ ...current, [event.target.name]: event.target.value }));
+    setStatus('');
   }
 
   async function submit(event) {

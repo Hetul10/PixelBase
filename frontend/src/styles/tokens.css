@@ -1,12 +1,43 @@
 :root {
-  color-scheme: dark;
-  --ink: #f7f7fb;
-  --muted: #9697ac;
-  --line: #2c2d42;
-  --surface: #11121d;
-  --accent: #7b6dff;
-  --accent-strong: #6555f5;
-  --focus-ring: #7b6dff1c;
-  --danger: #f2b6c7;
-  --card: #10111ce8;
+  color-scheme: light;
+  /* Typography */
+  --font: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-size-xs: 0.6875rem;
+  --font-size-sm: 0.75rem;
+  --font-size-body: 0.875rem;
+
+  /* Colour roles */
+  --bg: #f6f3ee;
+  --ink: #1c1917;
+  --muted: #78716c;
+  --faint: #a8a29e;
+  --line: #e4ddd4;
+  --surface: #fffcf8;
+  --raised: #ffffff;
+  --card: #ffffff;
+  --accent: #9a3412;
+  --accent-strong: #c2410c;
+  --on-accent: #fffaf7;
+  --focus-ring: #c2410c2e;
+  --danger: #be123c;
+  --success: #047857;
+  --success-bg: #d1fae5;
+  --avatar-from: #d6d3d1;
+  --avatar-to: #a8a29e;
+  --hairline: #e7e0d6;
+  --hover: #f5f0ea;
+
+  /* Layout and component roles */
+  --content-max: 76.25rem;
+  --page-gutter: clamp(1.25rem, 5vw, 4.5rem);
+  --control-height: 3rem;
+  --radius-sm: 0.5rem;
+  --radius-md: 0.6875rem;
+  --radius-lg: 1.25rem;
+  --radius-round: 999px;
+  --shadow-card: 0 1.5625rem 4.375rem #00000024;
+  --shadow-dialog: 0 1.5625rem 5.625rem #00000080;
+  --transition-fast: 160ms ease;
+  --z-dropdown: 5;
+  --z-modal: 20;
 }

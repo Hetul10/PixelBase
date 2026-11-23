@@ -11,6 +11,16 @@ export function LoginPage({ onSignedIn }) {
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
 
+  function updateIdentifier(event) {
+    setIdentifier(event.target.value);
+    setStatus('');
+  }
+
+  function updatePassword(event) {
+    setPassword(event.target.value);
+    setStatus('');
+  }
+
   async function submit(event) {
     event.preventDefault();
     setStatus('');
@@ -28,8 +38,8 @@ export function LoginPage({ onSignedIn }) {
   return (
     <AuthShell variant="compact" eyebrow="Welcome back" title={<>Sign in to<br /><em>PixelBase.</em></>} subcopy="Keep sharing the moments that matter.">
       <form className="login-form" onSubmit={submit}>
-        <TextField id="identifier" label="Email or username" type="text" autoComplete="username" placeholder="you@example.com or username" value={identifier} onChange={(event) => setIdentifier(event.target.value)} required />
-        <PasswordField id="password" label="Password" autoComplete="current-password" placeholder="Enter your password" value={password} onChange={(event) => setPassword(event.target.value)} visible={showPassword} onToggle={() => setShowPassword((shown) => !shown)} required />
+        <TextField id="identifier" label="Email or username" type="text" autoComplete="username" placeholder="you@example.com or username" value={identifier} onChange={updateIdentifier} required />
+        <PasswordField id="password" label="Password" autoComplete="current-password" placeholder="Enter your password" value={password} onChange={updatePassword} visible={showPassword} onToggle={() => setShowPassword((shown) => !shown)} required />
         <SubmitButton busy={busy} busyLabel="Signing in...">Sign in</SubmitButton>
         <FormMessage>{status}</FormMessage>
       </form>

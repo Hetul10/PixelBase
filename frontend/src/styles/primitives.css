@@ -1,0 +1,63 @@
+/* Shared, semantic building blocks. Page styles should only control placement. */
+.ui-label {
+  color: var(--ink);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.ui-field {
+  width: 100%;
+  min-height: var(--control-height);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 0.75rem 0.9375rem;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  outline: none;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.ui-field:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 0.25rem var(--focus-ring);
+}
+
+.ui-field:focus-visible { outline: none; }
+
+.ui-button {
+  display: inline-flex;
+  min-height: var(--control-height);
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border: 0;
+  border-radius: var(--radius-md);
+  padding: 0.75rem 1.125rem;
+  font: 600 var(--font-size-body) var(--font);
+  line-height: 1;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background var(--transition-fast), color var(--transition-fast), transform var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.ui-button--primary { background: var(--accent-strong); color: var(--on-accent); }
+.ui-button--primary:hover:not(:disabled) { background: var(--accent); transform: translateY(-1px); }
+.ui-button--primary:disabled { cursor: wait; opacity: .7; }
+
+.ui-button--ghost { background: transparent; color: var(--muted); }
+.ui-button--ghost:hover:not(:disabled) { background: var(--hover); color: var(--ink); }
+
+.ui-message { min-height: 1.125rem; margin: 0.1875rem 0 0; color: var(--danger); font-size: var(--font-size-sm); }
+.ui-message.is-success { color: var(--success); }
+
+.ui-kicker {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.ui-icon { display: block; width: 1.125rem; height: 1.125rem; }

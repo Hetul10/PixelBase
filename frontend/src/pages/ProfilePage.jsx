@@ -42,7 +42,7 @@ function AvatarEditor({ avatar, username, busy, dialogRef, onClose, onChooseInit
           <button className="default-avatar-option default-avatar-initials" type="button" onClick={onChooseInitials} disabled={busy}><span>{initials(username)}</span></button>
           {DEFAULT_AVATARS.map((name) => <button className="default-avatar-option" type="button" key={name} onClick={() => onChooseDefault(name)} disabled={busy}><img src={`/api/v1/profile/avatar/defaults/${name}.svg`} alt={`Use ${name} avatar`} /></button>)}
         </div>
-        <label className="choose-photo" htmlFor="avatar-file">Choose new photo<input id="avatar-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={onSelectFile} disabled={busy} /></label>
+        <label className="ui-button ui-button--primary choose-photo" htmlFor="avatar-file">Choose new photo<input id="avatar-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={onSelectFile} disabled={busy} /></label>
       </div>
     </div>
   );
@@ -61,7 +61,7 @@ function CropDialog({ source, zoom, offset, busy, dialogRef, onClose, onZoomChan
         </div>
         <p className="crop-help">Drag to reposition - use the slider to zoom</p>
         <label className="zoom-control" htmlFor="avatar-zoom"><span>Zoom</span><input id="avatar-zoom" type="range" min="1" max="3" step=".05" value={zoom} onChange={onZoomChange} /></label>
-        <div className="crop-actions"><button className="crop-cancel" type="button" onClick={onClose}>Cancel</button><button type="button" onClick={onConfirm} disabled={busy}>{busy ? 'Uploading...' : 'Use this photo'}</button></div>
+        <div className="crop-actions"><button className="ui-button ui-button--ghost" type="button" onClick={onClose}>Cancel</button><button className="ui-button ui-button--primary" type="button" onClick={onConfirm} disabled={busy}>{busy ? 'Uploading...' : 'Use this photo'}</button></div>
       </div>
     </div>
   );
@@ -201,13 +201,13 @@ export function ProfilePage({ auth }) {
           <div className="panel-heading"><div><p className="card-kicker">Profile settings</p><h2>Make it yours.</h2></div><span className="edit-mark" aria-hidden="true"><SparkleIcon /></span></div>
           {profile ? (
             <form className="profile-form" onSubmit={submit}>
-              <label htmlFor="profile-username">Username</label>
-              <div className="input-prefix"><span>@</span><input id="profile-username" name="username" value={form.username} onChange={updateField} minLength="3" maxLength="30" pattern="[a-zA-Z0-9_.]+" required /></div>
-              <label htmlFor="profile-bio">Bio <small>Optional</small></label>
-              <textarea id="profile-bio" name="bio" value={form.bio} onChange={updateField} maxLength="150" rows="5" placeholder="What are you making space for?" />
+              <label className="ui-label" htmlFor="profile-username">Username</label>
+              <div className="input-prefix"><span>@</span><input className="ui-field" id="profile-username" name="username" value={form.username} onChange={updateField} minLength="3" maxLength="30" pattern="[a-zA-Z0-9_.]+" required /></div>
+              <label className="ui-label" htmlFor="profile-bio">Bio <small>Optional</small></label>
+              <textarea className="ui-field" id="profile-bio" name="bio" value={form.bio} onChange={updateField} maxLength="150" rows="5" placeholder="What are you making space for?" />
               <p className="bio-count">{form.bio.length} / 150</p>
-              <button type="submit" disabled={busy || !dirty}>{busy ? 'Saving...' : dirty ? 'Save changes' : 'Saved'}{dirty && <ArrowIcon />}</button>
-              <p className={`form-message ${status === 'Profile saved.' || status === 'Avatar updated.' ? 'success' : ''}`} role="status" aria-live="polite" aria-atomic="true">{status}</p>
+              <button className="ui-button ui-button--primary" type="submit" disabled={busy || !dirty}>{busy ? 'Saving...' : dirty ? 'Save changes' : 'Saved'}{dirty && <ArrowIcon />}</button>
+              <p className={`ui-message ${status === 'Profile saved.' || status === 'Avatar updated.' ? 'is-success' : ''}`} role="status" aria-live="polite" aria-atomic="true">{status}</p>
             </form>
           ) : <p className="profile-status" role="status" aria-live="polite">{status || 'Loading profile...'}</p>}
         </section>
