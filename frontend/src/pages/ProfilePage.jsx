@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Brand } from '../components/Brand';
 import { getDefaultAvatar, getProfile, updateProfile, uploadAvatar } from '../services/profile';
-import { createInitialsAvatar, getCropSourceRect, initials } from '../utils/avatar';
+import { clampCropOffset, createInitialsAvatar, getCropSourceRect, initials } from '../utils/avatar';
 import './ProfilePage.css';
 import './CropAvatar.css';
 import './AvatarOptions.css';
@@ -48,19 +48,21 @@ function AvatarEditor({ avatar, username, busy, dialogRef, onClose, onChooseInit
   );
 }
 
-function CropDialog({ source, zoom, offset, busy, dialogRef, onClose, onZoomChange, onPointerDown, onPointerMove, onPointerUp, onConfirm }) {
+function CropDialog({ source, zoom, offset, busy, dialogRef, imageRef, onClose, onImageLoad, onZoomIn, onZoomOut, onPointerDown, onPointerMove, onPointerUp, onWheel, onConfirm }) {
   return (
     <div className="crop-overlay" role="dialog" aria-modal="true" aria-labelledby="crop-dialog-title">
       <div className="crop-dialog" ref={dialogRef} tabIndex="-1" data-dialog="crop">
         <div className="crop-heading">
-          <div><p className="card-kicker">New avatar</p><h2 id="crop-dialog-title">Make it fit.</h2></div>
+          <div><p className="card-kicker">Profile photo</p><h2 id="crop-dialog-title">Crop photo</h2></div>
           <button className="crop-close" type="button" onClick={onClose} aria-label="Cancel crop"><CloseIcon /></button>
         </div>
-        <div className="crop-viewport" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
-          <img src={source} style={{ transform: `translate(${offset.x / zoom}px, ${offset.y / zoom}px) scale(${zoom})` }} alt="Crop preview" />
+        <div className="crop-viewport" aria-label="Photo crop area. Drag to reposition and use the zoom controls or mouse wheel to change scale." onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp} onWheel={onWheel}>
+          <img ref={imageRef} src={source} onLoad={onImageLoad} style={{ transform: `translate3d(${offset.x}px, ${offset.y}px, 0) scale(${zoom})` }} alt="Crop preview" draggable="false" />
+          <div className="crop-zoom-actions" aria-label="Zoom controls">
+            <button type="button" onPointerDown={(event) => event.stopPropagation()} onClick={onZoomOut} aria-label="Zoom out">−</button>
+            <button type="button" onPointerDown={(event) => event.stopPropagation()} onClick={onZoomIn} aria-label="Zoom in">+</button>
+          </div>
         </div>
-        <p className="crop-help">Drag to reposition - use the slider to zoom</p>
-        <label className="zoom-control" htmlFor="avatar-zoom"><span>Zoom</span><input id="avatar-zoom" type="range" min="1" max="3" step=".05" value={zoom} onChange={onZoomChange} /></label>
         <div className="crop-actions"><button className="ui-button ui-button--ghost" type="button" onClick={onClose}>Cancel</button><button className="ui-button ui-button--primary" type="button" onClick={onConfirm} disabled={busy}>{busy ? 'Uploading...' : 'Use this photo'}</button></div>
       </div>
     </div>
@@ -79,6 +81,10 @@ export function ProfilePage({ auth }) {
   const [cropOffset, setCropOffset] = useState({ x: 0, y: 0 });
   const dragRef = useRef(null);
   const dialogRef = useRef(null);
+  const cropImageRef = useRef(null);
+  const cropOffsetRef = useRef({ x: 0, y: 0 });
+  const cropZoomRef = useRef(1);
+  const cropFrameRef = useRef(null);
 
   useEffect(() => {
     let active = true;
@@ -99,6 +105,10 @@ export function ProfilePage({ auth }) {
     document.addEventListener('keydown', closeOnEscape);
     return () => document.removeEventListener('keydown', closeOnEscape);
   }, [avatarEditorOpen, cropSource]);
+
+  useEffect(() => () => {
+    if (cropFrameRef.current) cancelAnimationFrame(cropFrameRef.current);
+  }, []);
 
   function updateField(event) {
     setForm((current) => ({ ...current, [event.target.name]: event.target.value }));
@@ -122,6 +132,8 @@ export function ProfilePage({ auth }) {
     setCropSource(source);
     setCropZoom(1);
     setCropOffset({ x: 0, y: 0 });
+    cropOffsetRef.current = { x: 0, y: 0 };
+    cropZoomRef.current = 1;
   }
 
   function selectAvatar(event) {
@@ -145,23 +157,63 @@ export function ProfilePage({ auth }) {
     } catch (error) { setAvatarBusy(false); setStatus(error.message); }
   }
 
+  function renderCropPreview(nextOffset, nextZoom = cropZoomRef.current) {
+    if (cropFrameRef.current) cancelAnimationFrame(cropFrameRef.current);
+    cropFrameRef.current = requestAnimationFrame(() => {
+      if (cropImageRef.current) cropImageRef.current.style.transform = `translate3d(${nextOffset.x}px, ${nextOffset.y}px, 0) scale(${nextZoom})`;
+      cropFrameRef.current = null;
+    });
+  }
+
+  function setCropZoomAndOffset(nextZoom) {
+    const clampedZoom = Math.max(1, Math.min(3, nextZoom));
+    const image = cropImageRef.current;
+    const nextOffset = image ? clampCropOffset(image, clampedZoom, cropOffsetRef.current) : cropOffsetRef.current;
+    cropOffsetRef.current = nextOffset;
+    cropZoomRef.current = clampedZoom;
+    renderCropPreview(nextOffset, clampedZoom);
+    setCropZoom(clampedZoom);
+    setCropOffset(nextOffset);
+  }
+
   function startDrag(event) {
     event.currentTarget.setPointerCapture(event.pointerId);
-    dragRef.current = { x: event.clientX, y: event.clientY, origin: cropOffset };
+    dragRef.current = { x: event.clientX, y: event.clientY, origin: cropOffsetRef.current };
   }
 
   function moveDrag(event) {
-    if (!dragRef.current) return;
-    const next = { x: dragRef.current.origin.x + event.clientX - dragRef.current.x, y: dragRef.current.origin.y + event.clientY - dragRef.current.y };
-    setCropOffset({ x: Math.max(-120, Math.min(120, next.x)), y: Math.max(-120, Math.min(120, next.y)) });
+    if (!dragRef.current || !cropImageRef.current) return;
+    const next = clampCropOffset(cropImageRef.current, cropZoomRef.current, {
+      x: dragRef.current.origin.x + event.clientX - dragRef.current.x,
+      y: dragRef.current.origin.y + event.clientY - dragRef.current.y,
+    });
+    cropOffsetRef.current = next;
+    renderCropPreview(next);
   }
 
-  function endDrag() { dragRef.current = null; }
+  function endDrag() {
+    if (!dragRef.current) return;
+    dragRef.current = null;
+    setCropOffset(cropOffsetRef.current);
+  }
+
+  function handleCropWheel(event) {
+    event.preventDefault();
+    setCropZoomAndOffset(cropZoomRef.current + (event.deltaY < 0 ? .1 : -.1));
+  }
+
+  function handleCropImageLoad() {
+    const image = cropImageRef.current;
+    if (!image) return;
+    const nextOffset = clampCropOffset(image, cropZoomRef.current, cropOffsetRef.current);
+    cropOffsetRef.current = nextOffset;
+    setCropOffset(nextOffset);
+  }
 
   function confirmCrop() {
     const image = new Image();
     image.onload = () => {
-      const { x, y, side } = getCropSourceRect(image, cropZoom, cropOffset);
+      const { x, y, side } = getCropSourceRect(image, cropZoomRef.current, cropOffsetRef.current);
       const canvas = document.createElement('canvas');
       canvas.width = 512;
       canvas.height = 512;
@@ -213,7 +265,7 @@ export function ProfilePage({ auth }) {
         </section>
       </div>
       {avatarEditorOpen && <AvatarEditor avatar={avatar} username={profile?.username} busy={avatarBusy} dialogRef={dialogRef} onClose={() => setAvatarEditorOpen(false)} onChooseInitials={() => openCrop(createInitialsAvatar(profile?.username))} onChooseDefault={chooseDefault} onSelectFile={selectAvatar} />}
-      {cropSource && <CropDialog source={cropSource} zoom={cropZoom} offset={cropOffset} busy={avatarBusy} dialogRef={dialogRef} onClose={() => setCropSource('')} onZoomChange={(event) => setCropZoom(Number(event.target.value))} onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={endDrag} onConfirm={confirmCrop} />}
+      {cropSource && <CropDialog source={cropSource} zoom={cropZoom} offset={cropOffset} busy={avatarBusy} dialogRef={dialogRef} imageRef={cropImageRef} onClose={() => setCropSource('')} onImageLoad={handleCropImageLoad} onZoomIn={() => setCropZoomAndOffset(cropZoomRef.current + .15)} onZoomOut={() => setCropZoomAndOffset(cropZoomRef.current - .15)} onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={endDrag} onWheel={handleCropWheel} onConfirm={confirmCrop} />}
     </main>
   );
 }

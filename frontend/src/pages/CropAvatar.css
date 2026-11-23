@@ -50,6 +50,7 @@
 .crop-close:hover { background: #ffffff16; color: var(--ink); }
 
 .crop-viewport {
+  position: relative;
   display: grid;
   width: min(100%, 288px);
   aspect-ratio: 1;
@@ -62,29 +63,46 @@
   box-shadow: 0 0 0 1px var(--hairline), 0 10px 28px #00000018;
 }
 
-.crop-viewport img { width: 100%; height: 100%; object-fit: cover; transition: transform .15s ease; }
-
-.zoom-control {
-  display: grid;
-  gap: 10px;
-  margin-top: 22px;
-  color: var(--muted);
-  font-size: 11px;
-}
-
-.zoom-control input {
+.crop-viewport img {
   width: 100%;
-  height: 4px;
-  margin: 0;
-  padding: 0;
-  accent-color: var(--accent-strong);
+  height: 100%;
+  object-fit: cover;
+  user-select: none;
+  will-change: transform;
 }
 
-.crop-help {
-  max-width: 250px;
-  margin-inline: auto;
-  line-height: 1.45;
+.crop-zoom-actions {
+  position: absolute;
+  z-index: 2;
+  bottom: 16px;
+  left: 50%;
+  display: flex;
+  overflow: hidden;
+  border: 1px solid #ffffff73;
+  border-radius: var(--radius-round);
+  background: #1c1917e6;
+  box-shadow: 0 4px 12px #00000052;
+  transform: translateX(-50%);
 }
+
+.crop-zoom-actions button {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-right: 1px solid #ffffff40;
+  background: transparent;
+  color: #fff;
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.crop-zoom-actions button:last-child { border-right: 0; }
+.crop-zoom-actions button:hover { background: #ffffff26; }
 
 .crop-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px; }
 

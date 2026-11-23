@@ -11,4 +11,3 @@
 .default-avatar-initials span { pointer-events: none; }
 .crop-viewport { cursor: grab; touch-action: none; }
 .crop-viewport:active { cursor: grabbing; }
-.crop-help { margin: 13px 0 0; color: var(--muted); font-size: 11px; text-align: center; }

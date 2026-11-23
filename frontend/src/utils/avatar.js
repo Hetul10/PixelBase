@@ -8,14 +8,36 @@ export function createInitialsAvatar(username) {
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
 
-export function getCropSourceRect(image, zoom, offset) {
-  const side = Math.min(image.naturalWidth, image.naturalHeight) / zoom;
-  const baseSide = Math.min(image.naturalWidth, image.naturalHeight);
-  const scale = baseSide / (288 * zoom);
+export const CROP_VIEWPORT_SIZE = 288;
+
+function getCoverScale(image, zoom, viewportSize) {
+  return Math.max(viewportSize / image.naturalWidth, viewportSize / image.naturalHeight) * zoom;
+}
+
+export function getCropBounds(image, zoom, viewportSize = CROP_VIEWPORT_SIZE) {
+  const scale = getCoverScale(image, zoom, viewportSize);
+  return {
+    x: Math.max(0, (image.naturalWidth * scale - viewportSize) / 2),
+    y: Math.max(0, (image.naturalHeight * scale - viewportSize) / 2),
+  };
+}
+
+export function clampCropOffset(image, zoom, offset, viewportSize = CROP_VIEWPORT_SIZE) {
+  const bounds = getCropBounds(image, zoom, viewportSize);
+  return {
+    x: Math.max(-bounds.x, Math.min(bounds.x, offset.x)),
+    y: Math.max(-bounds.y, Math.min(bounds.y, offset.y)),
+  };
+}
+
+export function getCropSourceRect(image, zoom, offset, viewportSize = CROP_VIEWPORT_SIZE) {
+  const scale = getCoverScale(image, zoom, viewportSize);
+  const safeOffset = clampCropOffset(image, zoom, offset, viewportSize);
+  const side = viewportSize / scale;
 
   return {
-    x: (image.naturalWidth - side) / 2 - offset.x * scale,
-    y: (image.naturalHeight - side) / 2 - offset.y * scale,
+    x: (image.naturalWidth - side) / 2 - safeOffset.x / scale,
+    y: (image.naturalHeight - side) / 2 - safeOffset.y / scale,
     side,
   };
 }

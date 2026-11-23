@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Brand } from '../components/Brand';
 import { getProfile } from '../services/profile';
 import './HomePage.css';
@@ -70,6 +70,7 @@ export function HomePage({ auth, onLogout }) {
   const [profileLoading, setProfileLoading] = useState(true);
   const [profileError, setProfileError] = useState('');
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const settingsMenuRef = useRef(null);
 
   useEffect(() => {
     let active = true;
@@ -92,6 +93,25 @@ export function HomePage({ auth, onLogout }) {
     };
   }, [auth]);
 
+  useEffect(() => {
+    if (!settingsOpen) return undefined;
+
+    function dismissMenu(event) {
+      if (!settingsMenuRef.current?.contains(event.target)) setSettingsOpen(false);
+    }
+
+    function dismissOnEscape(event) {
+      if (event.key === 'Escape') setSettingsOpen(false);
+    }
+
+    document.addEventListener('pointerdown', dismissMenu);
+    document.addEventListener('keydown', dismissOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', dismissMenu);
+      document.removeEventListener('keydown', dismissOnEscape);
+    };
+  }, [settingsOpen]);
+
   const username = profile?.username || auth.username || 'there';
 
   return (
@@ -99,7 +119,7 @@ export function HomePage({ auth, onLogout }) {
       <header className="topbar">
         <Brand />
         <div className="topbar-actions">
-          <div className="settings-menu">
+          <div className="settings-menu" ref={settingsMenuRef}>
             <button className="topbar-avatar" type="button" onClick={() => setSettingsOpen((open) => !open)} aria-label="Open account menu" aria-expanded={settingsOpen}>
               <Avatar label={username} image={profile?.avatar_url} />
             </button>
@@ -115,11 +135,17 @@ export function HomePage({ auth, onLogout }) {
 
       <p className="phase-label">Phase 1 <span>-</span> Profile foundation</p>
       <div className="app-layout">
-        <aside className="sidebar">
-          <p className="sidebar-label">Workspace</p>
-          <a className="nav-item active" href="#"><HomeIcon /><span>Home</span></a>
-          <a className="nav-item" href="#profile"><ProfileIcon /><span>My profile</span></a>
-          <p className="sidebar-note">PixelBase is your<br />space to share ideas.</p>
+        <aside className="sidebar" aria-label="Workspace navigation">
+          <a className="sidebar-profile" href="#profile">
+            <Avatar label={username} image={profile?.avatar_url} />
+            <span><strong>@{username}</strong><small>View profile</small></span>
+          </a>
+          <div className="sidebar-navigation">
+            <p className="sidebar-label">Workspace</p>
+            <a className="nav-item active" href="#" aria-current="page"><HomeIcon /><span>Home</span></a>
+            <a className="nav-item" href="#profile"><ProfileIcon /><span>My profile</span></a>
+          </div>
+          <p className="sidebar-note"><span aria-hidden="true">✦</span>Your place to share<br />what matters.</p>
         </aside>
 
         <section className="home-content">
