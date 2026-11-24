@@ -15,6 +15,7 @@ from app.social import models as social_models  # noqa: F401
 from app.activity import models as activity_models  # noqa: F401
 from app.users.router import router as users_router
 from app.users.profile_router import router as profile_router
+from app.posts.router import router as posts_router
 
 configure_logging()
 logger = get_logger("pixelbase.startup")
@@ -64,6 +65,7 @@ app.add_middleware(
 )
 app.include_router(users_router)
 app.include_router(profile_router)
+app.include_router(posts_router)
 app.include_router(log_router)
 
 
