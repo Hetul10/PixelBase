@@ -17,6 +17,18 @@ class Settings(BaseSettings):
     minio_secret_key: str = "minioadmin"
     minio_bucket: str = "pixelbase"
 
+    # --- Database connection pool (PostgreSQL only; SQLite ignores these) ---
+    database_pool_size: int = 5
+    database_max_overflow: int = 5
+    database_pool_timeout_seconds: int = 30
+    database_pool_recycle_seconds: int = 1800
+    database_pool_pre_ping: bool = True
+
+    # Set to False only inside the test fixture so TestClient startup never
+    # probes the developer/production database.  Production and normal local
+    # runs keep this True so a misconfigured URL is detected at boot time.
+    database_startup_check: bool = True
+
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
 
