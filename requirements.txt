@@ -9,3 +9,4 @@ pwdlib[argon2]
 pydantic-settings
 python-multipart
 pytest
+Pillow

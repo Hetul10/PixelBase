@@ -29,6 +29,30 @@ class Settings(BaseSettings):
     # runs keep this True so a misconfigured URL is detected at boot time.
     database_startup_check: bool = True
 
+    # --- Post media upload limits ---
+    # Maximum raw upload size accepted before any decoding begins.
+    post_max_upload_bytes: int = 10 * 1024 * 1024  # 10 MB
+
+    # Maximum image dimensions after Pillow opens the image.
+    post_max_width: int = 10_000
+    post_max_height: int = 10_000
+
+    # Maximum total pixel count (width × height) — decompression-bomb guard.
+    post_max_pixels: int = 50_000_000  # 50 megapixels
+
+    # Output variant dimensions.
+    post_display_max_side: int = 1080  # longest side of display WebP
+    post_thumbnail_max_side: int = 320  # longest side of thumbnail WebP
+
+    # Worker/processing timeouts and retry limits.
+    post_worker_max_attempts: int = 5          # terminal failure after this many tries
+    post_worker_lease_seconds: int = 300        # worker holds a lease for 5 min
+    post_worker_backoff_initial_seconds: int = 5
+    post_worker_backoff_cap_seconds: int = 300  # 5-minute backoff ceiling
+
+    # How long completed idempotency records are kept before cleanup removes them.
+    post_idempotency_ttl_hours: int = 24
+
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
 

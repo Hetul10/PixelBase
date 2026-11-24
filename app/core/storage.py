@@ -1,10 +1,51 @@
+"""
+Storage primitives for PixelBase.
+
+Existing helpers (upload_object, delete_object, copy_object, read_object,
+seed_default_avatars) are unchanged.
+
+Packet C additions
+------------------
+Key-generation helpers (four canonical forms only):
+  make_upload_key(upload_uuid)                       -> uploads/{uuid}/source
+  make_original_key(post_id, media_id, extension)   -> posts/{id}/{id}/original.{ext}
+  make_display_key(post_id, media_id)                -> posts/{id}/{id}/display.webp
+  make_thumbnail_key(post_id, media_id)              -> posts/{id}/{id}/thumb.webp
+
+Storage helpers for post media:
+  upload_post_source(upload_uuid, data)       -> key
+  get_post_object_bytes(key)                  -> bytes
+  put_post_derived(key, data)                 -> None
+  delete_post_object(key)                     -> None   (best-effort)
+  generate_upload_uuid()                      -> str
+
+Rules:
+  - Keys are always server-generated; never accept a client-supplied filename
+    or path component.
+  - "defaults/" prefix is still protected from deletion by the base helper.
+  - Functions do not log bucket names, credentials, or key contents.
+"""
+
+from __future__ import annotations
+
+import io
+import logging
+import uuid
+
 import boto3
 from botocore.config import Config
 from botocore.exceptions import ClientError
 
 from app.core.config import settings
 
+logger = logging.getLogger("pixelbase.storage")
+
 _seed_attempted = False
+
+
+# ---------------------------------------------------------------------------
+# Internal client factory  (unchanged from original)
+# ---------------------------------------------------------------------------
 
 
 def client():
@@ -23,6 +64,11 @@ def ensure_bucket(storage) -> None:
         storage.head_bucket(Bucket=settings.minio_bucket)
     except ClientError:
         storage.create_bucket(Bucket=settings.minio_bucket)
+
+
+# ---------------------------------------------------------------------------
+# Original helpers  (preserved exactly)
+# ---------------------------------------------------------------------------
 
 
 def upload_object(key: str, contents: bytes, content_type: str) -> None:
@@ -66,3 +112,114 @@ def seed_default_avatars() -> None:
                 Body=asset.read_bytes(),
                 ContentType="image/svg+xml",
             )
+
+
+# ---------------------------------------------------------------------------
+# Packet C: Key-generation helpers
+# ---------------------------------------------------------------------------
+
+
+def generate_upload_uuid() -> str:
+    """Return a new random UUID string for a temporary upload slot."""
+    return str(uuid.uuid4())
+
+
+def make_upload_key(upload_uuid: str) -> str:
+    """
+    Temporary source key for an in-progress upload.
+    Form: uploads/{upload_uuid}/source
+    The upload_uuid must be a server-generated value; never accept a
+    client-provided string here.
+    """
+    return f"uploads/{upload_uuid}/source"
+
+
+def make_original_key(post_id: int, media_id: int, extension: str) -> str:
+    """
+    Permanent original-file key.
+    Form: posts/{post_id}/{media_id}/original.{extension}
+    extension should be lowercase without a leading dot (e.g. 'jpg', 'png', 'webp').
+    """
+    ext = extension.lstrip(".").lower()
+    return f"posts/{post_id}/{media_id}/original.{ext}"
+
+
+def make_display_key(post_id: int, media_id: int) -> str:
+    """
+    Display-variant key.
+    Form: posts/{post_id}/{media_id}/display.webp
+    """
+    return f"posts/{post_id}/{media_id}/display.webp"
+
+
+def make_thumbnail_key(post_id: int, media_id: int) -> str:
+    """
+    Thumbnail-variant key.
+    Form: posts/{post_id}/{media_id}/thumb.webp
+    """
+    return f"posts/{post_id}/{media_id}/thumb.webp"
+
+
+# ---------------------------------------------------------------------------
+# Packet C: Post-media storage helpers
+# ---------------------------------------------------------------------------
+
+
+def upload_post_source(upload_uuid: str, data: bytes) -> str:
+    """
+    Write raw upload bytes to the temporary source key and return that key.
+
+    The key is derived entirely from the server-generated upload_uuid; the
+    caller must never pass a client-supplied filename or path.
+
+    Raises botocore.exceptions.ClientError on storage failure.
+    """
+    key = make_upload_key(upload_uuid)
+    upload_object(key, data, "application/octet-stream")
+    logger.info("Uploaded post source object size=%d", len(data))
+    return key
+
+
+def get_post_object_bytes(key: str) -> bytes:
+    """
+    Download and return the full bytes of a private post object by its
+    server-recorded key.
+
+    Never accepts a user-provided key; callers must pass only keys that were
+    previously persisted in the database by the application.
+
+    Raises botocore.exceptions.ClientError if the object is missing or
+    unreachable.
+    """
+    response = read_object(key)
+    return response["Body"].read()
+
+
+def put_post_derived(key: str, data: bytes) -> None:
+    """
+    Write a derived (display or thumbnail) WebP object by its server-generated
+    key.  The key must be one produced by make_display_key() or
+    make_thumbnail_key().
+
+    Raises botocore.exceptions.ClientError on storage failure.
+    """
+    upload_object(key, data, "image/webp")
+    logger.info("Wrote derived post object key_suffix=%s size=%d", key.split("/")[-1], len(data))
+
+
+def delete_post_object(key: str) -> None:
+    """
+    Best-effort deletion of a post-media object.
+
+    Swallows ClientError so the caller can continue cleanup after partial
+    failures.  Logs the error at WARNING level without exposing the full key
+    or bucket name.
+    """
+    try:
+        delete_object(key)
+        logger.info("Deleted post object")
+    except ClientError as exc:
+        logger.warning(
+            "Best-effort object deletion failed: %s",
+            type(exc).__name__,
+        )
