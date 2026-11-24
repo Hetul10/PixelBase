@@ -6,6 +6,9 @@ from sqlalchemy import engine_from_config, pool
 from app.core.config import settings
 from app.core.database import Base
 from app.users import models  # noqa: F401
+from app.posts import models as posts_models  # noqa: F401
+from app.social import models as social_models  # noqa: F401
+from app.activity import models as activity_models  # noqa: F401
 
 
 config = context.config

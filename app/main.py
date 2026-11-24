@@ -10,6 +10,9 @@ from app.core.logging_config import configure_logging, get_logger
 from app.core.storage import seed_default_avatars
 from app.core.log_router import router as log_router
 from app.users import models  # noqa: F401
+from app.posts import models as posts_models  # noqa: F401
+from app.social import models as social_models  # noqa: F401
+from app.activity import models as activity_models  # noqa: F401
 from app.users.router import router as users_router
 from app.users.profile_router import router as profile_router
 
