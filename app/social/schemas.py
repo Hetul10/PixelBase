@@ -1,18 +1,29 @@
 """
-Pydantic schemas for the Phase 1 social API (Packet F).
+Pydantic schemas for the Phase 1 social API (Packets F & G).
 
 Re-exports Packet B's frozen shared response models to avoid duplicate types.
-Packet G will extend this module with engagement schemas as needed.
 """
 
 from app.posts.schemas import (
+    CommentCreate,
+    CommentPage,
+    CommentRead,
+    LikeState,
+    PostPage,
     RelationshipState,
+    SaveState,
     UserSummary,
     UserSummaryPage,
 )
 
 __all__ = [
+    "CommentCreate",
+    "CommentPage",
+    "CommentRead",
+    "LikeState",
+    "PostPage",
     "RelationshipState",
+    "SaveState",
     "UserSummary",
     "UserSummaryPage",
 ]
