@@ -98,6 +98,7 @@ from app.posts.media import (
     process_image,
 )
 from app.core.storage import (
+    StorageObjectTooLargeError,
     make_upload_key,
     make_original_key,
     make_display_key,
@@ -317,6 +318,36 @@ class TestExcessivePixelsRejected:
         with pytest.raises(ImageTooLargeError):
             process_image(_make_jpeg(width=200, height=200))
 
+    def test_limits_enforced_before_verify_or_full_load(self, monkeypatch):
+        """Oversized dimensions/pixels must fail before verify() or load() runs."""
+        import app.posts.media as media_module
+
+        monkeypatch.setattr(media_module.settings, "post_max_width", 50)
+        monkeypatch.setattr(media_module.settings, "post_max_height", 50)
+        monkeypatch.setattr(media_module.settings, "post_max_pixels", 2500)
+
+        data = _make_jpeg(width=100, height=100)
+        with patch.object(Image.Image, "load") as mock_load, patch.object(
+            Image.Image, "verify"
+        ) as mock_verify:
+            with pytest.raises(ImageTooLargeError):
+                process_image(data)
+
+        mock_verify.assert_not_called()
+        mock_load.assert_not_called()
+
+    def test_transparent_png_preserves_alpha_in_webp(self):
+        """Transparent PNGs must keep RGBA alpha rather than turning black."""
+        img = Image.new("RGBA", (60, 60), color=(0, 0, 0, 0))
+        img.putpixel((30, 30), (255, 0, 0, 128))
+        buf = io.BytesIO()
+        img.save(buf, format="PNG")
+
+        result = process_image(buf.getvalue())
+        display = Image.open(io.BytesIO(result.display_bytes))
+        assert display.mode == "RGBA"
+        assert display.getpixel((0, 0))[3] == 0
+
 
 # ---------------------------------------------------------------------------
 # 9. ProcessedImage fields / source bytes not in result
@@ -372,6 +403,11 @@ class TestKeyGenerationHelpers:
     def test_original_key_strips_leading_dot(self):
         key = make_original_key(1, 2, ".webp")
         assert key == "posts/1/2/original.webp"
+
+    @pytest.mark.parametrize("bad_ext", ["exe", "svg", "gif", "../jpg", ""])
+    def test_original_key_rejects_disallowed_extensions(self, bad_ext):
+        with pytest.raises(ValueError):
+            make_original_key(1, 2, bad_ext)
 
     def test_display_key_form(self):
         key = make_display_key(42, 7)
@@ -445,20 +481,40 @@ class TestStorageHelpers:
         assert call_kwargs["Key"] == make_upload_key(u)
         assert call_kwargs["Body"] == data
 
-    def test_get_post_object_bytes_returns_body(self):
+    def test_get_post_object_bytes_returns_body_and_closes_stream(self):
         fake_data = b"display webp content"
         key = make_display_key(1, 1)
+        body = MagicMock()
+        body.read.return_value = fake_data
 
         with patch("app.core.storage.client") as mock_client_factory:
             mock_s3 = self._mock_client()
-            mock_s3.get_object.return_value = {
-                "Body": io.BytesIO(fake_data)
-            }
+            mock_s3.get_object.return_value = {"Body": body}
             mock_client_factory.return_value = mock_s3
 
             result = get_post_object_bytes(key)
 
         assert result == fake_data
+        body.close.assert_called_once()
+
+    def test_get_post_object_bytes_rejects_oversized_and_closes_stream(self, monkeypatch):
+        import app.core.storage as storage_module
+
+        monkeypatch.setattr(storage_module.settings, "post_max_upload_bytes", 10)
+        key = make_upload_key("uuid-oversized")
+        body = MagicMock()
+        body.read.return_value = b"x" * 11
+
+        with patch("app.core.storage.client") as mock_client_factory:
+            mock_s3 = self._mock_client()
+            mock_s3.get_object.return_value = {"Body": body}
+            mock_client_factory.return_value = mock_s3
+
+            with pytest.raises(StorageObjectTooLargeError):
+                get_post_object_bytes(key)
+
+        body.read.assert_called_once_with(11)
+        body.close.assert_called_once()
 
     def test_put_post_derived_calls_put_object(self):
         key = make_display_key(2, 3)

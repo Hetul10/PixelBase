@@ -161,20 +161,29 @@ def _thumbnail_size(width: int, height: int, max_side: int) -> tuple[int, int]:
 def _encode_webp(img: Image.Image, max_side: int) -> bytes:
     """
     Resize *img* to fit within max_side (preserving aspect ratio), convert to
-    RGB, strip all metadata, and encode as WebP.  Returns the raw bytes.
+    RGBA (if the source has an alpha channel) or RGB, strip all metadata, and
+    encode as WebP.  Returns the raw bytes.
 
-    The image object is NOT modified in place; we work on a copy to avoid
-    side effects.
+    Transparency is preserved: a transparent PNG stays transparent in WebP
+    rather than being composited against black.  EXIF and all other metadata
+    are dropped by never passing exif=/info= to save().
+
+    The image object is NOT modified in place; we work on a fresh resize to
+    avoid side effects.
     """
     w, h = _thumbnail_size(img.width, img.height, max_side)
     resized = img.resize((w, h), Image.LANCZOS)
 
-    # Convert to RGB to ensure no alpha/palette issues and strip all metadata.
-    rgb = resized.convert("RGB")
+    # Preserve alpha when present; convert palette/other modes explicitly.
+    has_alpha = resized.mode in ("RGBA", "LA", "PA") or (
+        resized.mode == "P" and "transparency" in resized.info
+    )
+    target_mode = "RGBA" if has_alpha else "RGB"
+    converted = resized.convert(target_mode)
 
     buf = io.BytesIO()
     # Explicitly do NOT pass exif= or info= to prevent metadata leakage.
-    rgb.save(buf, format="WEBP", quality=85, method=4)
+    converted.save(buf, format="WEBP", quality=85, method=4)
     return buf.getvalue()
 
 
@@ -220,20 +229,37 @@ def process_image(data: bytes) -> ProcessedImage:
     # 2. Magic-byte allowlist check.
     source_format = _detect_format(data)
 
-    # 3. Open with Pillow.  verify() detects truncation; load() ensures full decode.
+    # 3. Open header only — does NOT decode all pixels yet.
+    #    This lets us read width/height and enforce dimension limits before
+    #    committing to verify() or a full pixel decode (defence against
+    #    decompression bombs and large-dimension attacks).
     try:
-        # Use a BytesIO so we can re-open after verify() (which advances the stream).
-        buf = io.BytesIO(data)
-        img = Image.open(buf)
+        with Image.open(io.BytesIO(data)) as header_img:
+            # Reject formats not in our allowlist (e.g. GIF arrives here as "GIF").
+            if header_img.format not in _ALLOWED_PIL_FORMATS:
+                raise ImageValidationError(
+                    f"Format {header_img.format!r} is not accepted; use JPEG, PNG, or WebP"
+                )
 
-        # Reject formats not in our allowlist (e.g. GIF arrives here as "GIF").
-        if img.format not in _ALLOWED_PIL_FORMATS:
-            raise ImageValidationError(
-                f"Format {img.format!r} is not accepted; use JPEG, PNG, or WebP"
-            )
+            # Read dimensions from the header (cheap — no pixel decode yet).
+            width, height = header_img.size
 
-        # Trigger a full decode to catch truncated / corrupt files and bombs.
-        img.load()
+            # 4. Dimension limits — enforced BEFORE verify() or full pixel decode.
+            if width > settings.post_max_width or height > settings.post_max_height:
+                raise ImageTooLargeError(
+                    f"Image dimensions {width}×{height} exceed the maximum "
+                    f"{settings.post_max_width}×{settings.post_max_height}"
+                )
+
+            total_pixels = width * height
+            if total_pixels > settings.post_max_pixels:
+                raise ImageTooLargeError(
+                    f"Image has {total_pixels:,} pixels which exceeds the limit of "
+                    f"{settings.post_max_pixels:,}"
+                )
+
+            # Verify structural integrity before decoding pixels.
+            header_img.verify()
 
     except DecompressionBombError as exc:
         raise ImageValidationError("Decompression bomb detected") from exc
@@ -244,25 +270,19 @@ def process_image(data: bytes) -> ProcessedImage:
     except Exception as exc:
         raise ImageValidationError(f"Image decode failed: {type(exc).__name__}") from exc
 
-    width, height = img.size
-
-    # 4. Dimension limits (after open, before expensive resize).
-    if width > settings.post_max_width or height > settings.post_max_height:
-        raise ImageTooLargeError(
-            f"Image dimensions {width}×{height} exceed the maximum "
-            f"{settings.post_max_width}×{settings.post_max_height}"
-        )
-
-    total_pixels = width * height
-    if total_pixels > settings.post_max_pixels:
-        raise ImageTooLargeError(
-            f"Image has {total_pixels:,} pixels which exceeds the limit of "
-            f"{settings.post_max_pixels:,}"
-        )
-
-    # 5. Generate display and thumbnail WebP variants (EXIF-stripped).
-    display_bytes = _encode_webp(img, settings.post_display_max_side)
-    thumbnail_bytes = _encode_webp(img, settings.post_thumbnail_max_side)
+    # 5. Reopen after verify() and perform full pixel decode + WebP encoding.
+    try:
+        with Image.open(io.BytesIO(data)) as img:
+            img.load()
+            # 6. Generate display and thumbnail WebP variants (EXIF-stripped).
+            display_bytes = _encode_webp(img, settings.post_display_max_side)
+            thumbnail_bytes = _encode_webp(img, settings.post_thumbnail_max_side)
+    except DecompressionBombError as exc:
+        raise ImageValidationError("Decompression bomb detected") from exc
+    except ImageValidationError:
+        raise
+    except Exception as exc:
+        raise ImageValidationError(f"Image decode failed: {type(exc).__name__}") from exc
 
     logger.info(
         "Processed image format=%s width=%d height=%d "

@@ -134,13 +134,24 @@ def make_upload_key(upload_uuid: str) -> str:
     return f"uploads/{upload_uuid}/source"
 
 
+_ALLOWED_ORIGINAL_EXTENSIONS = frozenset({"jpg", "png", "webp"})
+
+
+class StorageObjectTooLargeError(ValueError):
+    """Raised when a stored object exceeds the configured maximum byte limit."""
+
+
 def make_original_key(post_id: int, media_id: int, extension: str) -> str:
     """
     Permanent original-file key.
     Form: posts/{post_id}/{media_id}/original.{extension}
-    extension should be lowercase without a leading dot (e.g. 'jpg', 'png', 'webp').
+    extension must be one of 'jpg', 'png', or 'webp' (optional leading dot).
     """
     ext = extension.lstrip(".").lower()
+    if ext not in _ALLOWED_ORIGINAL_EXTENSIONS:
+        raise ValueError(
+            f"Unsupported original extension {extension!r}; must be one of jpg, png, webp"
+        )
     return f"posts/{post_id}/{media_id}/original.{ext}"
 
 
@@ -180,19 +191,35 @@ def upload_post_source(upload_uuid: str, data: bytes) -> str:
     return key
 
 
-def get_post_object_bytes(key: str) -> bytes:
+def get_post_object_bytes(key: str, *, max_bytes: int | None = None) -> bytes:
     """
-    Download and return the full bytes of a private post object by its
-    server-recorded key.
+    Download and return the bytes of a private post object by its
+    server-recorded key, bounded by *max_bytes* (defaults to
+    ``settings.post_max_upload_bytes``).
+
+    Reads at most ``limit + 1`` bytes and always closes the response body in a
+    ``finally`` block to prevent worker memory pressure and leaked connections.
 
     Never accepts a user-provided key; callers must pass only keys that were
     previously persisted in the database by the application.
 
-    Raises botocore.exceptions.ClientError if the object is missing or
-    unreachable.
+    Raises:
+        StorageObjectTooLargeError  – if the object exceeds the byte limit.
+        botocore.exceptions.ClientError – if the object is missing or unreachable.
     """
+    limit = settings.post_max_upload_bytes if max_bytes is None else max_bytes
     response = read_object(key)
-    return response["Body"].read()
+    body = response["Body"]
+    try:
+        data = body.read(limit + 1)
+    finally:
+        body.close()
+
+    if len(data) > limit:
+        raise StorageObjectTooLargeError(
+            f"Stored object exceeds maximum allowed size of {limit} bytes"
+        )
+    return data
 
 
 def put_post_derived(key: str, data: bytes) -> None:

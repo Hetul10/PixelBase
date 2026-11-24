@@ -223,6 +223,14 @@ class TestCursorCodec:
         with pytest.raises(InvalidCursor):
             decode_cursor(encoded)
 
+    @pytest.mark.parametrize("bad_id", [True, False, 1.5, 0, -1, "1"])
+    def test_rejects_bool_float_non_positive_or_string_id(self, bad_id):
+        import base64, json
+        payload = json.dumps({"created_at": "2026-01-01T00:00:00+00:00", "id": bad_id}).encode()
+        encoded = base64.urlsafe_b64encode(payload).rstrip(b"=").decode()
+        with pytest.raises(InvalidCursor):
+            decode_cursor(encoded)
+
     def test_non_dict_json_raises_invalid_cursor(self):
         import base64, json
         payload = json.dumps([1, 2, 3]).encode()
@@ -508,6 +516,7 @@ class TestBuildPostPage:
         # The boundary cursor must exclude the returned post but include the other.
         stmt = get_post_page_query(
             author_id=author.id,
+            viewer_id=author.id,
             cursor_dt=cursor_dt,
             cursor_id=cursor_id,
             include_non_published=True,
@@ -602,24 +611,55 @@ class TestGetPostPageQuery:
         assert p1.id in ids
         assert p2.id not in ids
 
-    def test_include_non_published_includes_processing(self, db):
+    def test_include_non_published_includes_processing_for_author(self, db):
         author = _make_user(db, "qry_author_2")
         p1 = _make_post(db, author, status="published")
         p2 = _make_post(db, author, status="processing")
-        stmt = get_post_page_query(author_id=author.id, include_non_published=True)
+        stmt = get_post_page_query(
+            author_id=author.id,
+            viewer_id=author.id,
+            include_non_published=True,
+        )
         results = db.scalars(stmt).all()
         ids = [p.id for p in results]
         assert p1.id in ids
         assert p2.id in ids
+
+    def test_include_non_published_ignored_for_non_author_or_anonymous(self, db):
+        """Even if a caller passes include_non_published=True, non-authors only see published."""
+        author = _make_user(db, "qry_author_2b")
+        other = _make_user(db, "qry_viewer_2b")
+        p1 = _make_post(db, author, status="published")
+        p2 = _make_post(db, author, status="processing")
+
+        for vid in (None, other.id):
+            stmt = get_post_page_query(
+                author_id=author.id,
+                viewer_id=vid,
+                include_non_published=True,
+            )
+            ids = [p.id for p in db.scalars(stmt).all()]
+            assert p1.id in ids
+            assert p2.id not in ids
 
     def test_deleted_always_excluded(self, db):
         author = _make_user(db, "qry_author_3")
         p1 = _make_post(db, author, status="deleted")
         p1.deleted_at = _now()
         db.flush()
-        stmt = get_post_page_query(author_id=author.id, include_non_published=True)
+        stmt = get_post_page_query(
+            author_id=author.id,
+            viewer_id=author.id,
+            include_non_published=True,
+        )
         results = db.scalars(stmt).all()
         assert not any(p.id == p1.id for p in results)
+
+    def test_partial_cursor_raises_value_error(self):
+        with pytest.raises(ValueError):
+            get_post_page_query(cursor_dt=datetime(2026, 1, 1, tzinfo=timezone.utc))
+        with pytest.raises(ValueError):
+            get_post_page_query(cursor_id=10)
 
     def test_cursor_excludes_already_seen_posts(self, db):
         author = _make_user(db, "qry_author_4")
@@ -634,6 +674,7 @@ class TestGetPostPageQuery:
         # Cursor set at p2 means next page should return only p3.
         stmt = get_post_page_query(
             author_id=author.id,
+            viewer_id=author.id,
             cursor_dt=t2,
             cursor_id=p2.id,
             include_non_published=True,
@@ -650,7 +691,11 @@ class TestGetPostPageQuery:
         p1 = _make_post(db, author, created_at=t)
         p2 = _make_post(db, author, created_at=t)
         # p2.id > p1.id; DESC order means p2 first.
-        stmt = get_post_page_query(author_id=author.id, include_non_published=True)
+        stmt = get_post_page_query(
+            author_id=author.id,
+            viewer_id=author.id,
+            include_non_published=True,
+        )
         results = db.scalars(stmt).all()
         ids = [p.id for p in results]
         p1_idx = ids.index(p1.id)

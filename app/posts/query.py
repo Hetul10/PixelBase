@@ -128,11 +128,11 @@ def decode_cursor(value: str) -> tuple[datetime, int]:
     if dt.tzinfo is None:
         raise InvalidCursor("created_at must be timezone-aware")
 
-    # 5. Parse id as an integer.
-    try:
-        cursor_id = int(data["id"])
-    except (ValueError, TypeError) as exc:
-        raise InvalidCursor("id must be an integer") from exc
+    # 5. Parse id strictly as a positive integer (rejects bool, float, strings).
+    raw_id = data["id"]
+    if type(raw_id) is not int or raw_id <= 0:
+        raise InvalidCursor("id must be a positive integer")
+    cursor_id = raw_id
 
     return dt, cursor_id
 
@@ -469,6 +469,7 @@ def build_post_page(
 def get_post_page_query(
     *,
     author_id: int | None = None,
+    viewer_id: int | None = None,
     cursor_dt: datetime | None = None,
     cursor_id: int | None = None,
     include_non_published: bool = False,
@@ -481,20 +482,35 @@ def get_post_page_query(
     ----------
     author_id :
         Filter to posts by this author (profile page).
+    viewer_id :
+        ID of the authenticated viewer (or None for anonymous).  Required to
+        match *author_id* when *include_non_published* is True.
     cursor_dt, cursor_id :
-        Cursor pagination bounds.  Both must be provided together.
+        Cursor pagination bounds.  Must be supplied together; supplying only
+        one raises ValueError.
     include_non_published :
-        When True, include processing/failed posts (author viewing own profile).
-        When False (default), include only published, non-deleted posts.
+        When True AND ``viewer_id is not None and viewer_id == author_id``,
+        include processing/failed posts (author viewing own profile).
+        Otherwise strictly enforces published-only visibility (fail-closed).
     post_ids_in :
         If provided, restrict results to these post IDs (used for saved-post
         queries where the join to saves has already been done by the caller).
 
     Returns a Select ordered by (created_at DESC, id DESC).
     """
+    if (cursor_dt is None) != (cursor_id is None):
+        raise ValueError("cursor_dt and cursor_id must be provided together")
+
     stmt = select(Post).where(Post.deleted_at.is_(None))
 
-    if not include_non_published:
+    # Fail-closed: non-published posts are ONLY visible to their own author.
+    can_view_private = (
+        include_non_published
+        and author_id is not None
+        and viewer_id is not None
+        and viewer_id == author_id
+    )
+    if not can_view_private:
         stmt = stmt.where(Post.status == "published")
     else:
         # Author can see their own processing/failed posts; never deleted.
