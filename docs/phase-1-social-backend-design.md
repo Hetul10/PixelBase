@@ -46,6 +46,22 @@ Durable job table -> worker -> derived images / cleanup
 
 Do not introduce separate microservices, Redis, or a message broker before the first loop works. The transactional outbox table below is the durable seam: it can be polled by a simple worker now and published to Celery/Redis later without losing events.
 
+### Deferred RabbitMQ upgrade path
+
+RabbitMQ is deliberately deferred until the Phase 1 post-processing loop is proven with the polling worker. The future change replaces the **polling execution mechanism**, not the transactional outbox guarantee:
+
+```text
+Phase 1 now:
+PostgreSQL outbox -> polling worker -> media processing
+
+Future RabbitMQ:
+PostgreSQL outbox -> outbox publisher/relay -> RabbitMQ queue -> consumer worker -> media processing
+```
+
+The API must still write the domain change and its outbox event in the same PostgreSQL transaction. A small publisher claims outbox rows with the existing lease/retry rules, publishes a message containing only the event ID, then marks the outbox row completed. A RabbitMQ consumer loads the event/domain records from PostgreSQL and performs the same idempotent handler currently used by the polling worker. RabbitMQ acknowledgements happen only after the consumer's database transaction succeeds. This preserves crash recovery and avoids the unsafe “database write succeeded but message was lost” failure mode.
+
+Do not add RabbitMQ to Compose or application dependencies during Phase 1. Introduce it in a later messaging/notification phase, retain the current event payload contracts, use durable queues plus a dead-letter queue, and migrate one event type at a time behind a configuration switch. The existing polling worker remains a useful fallback until the RabbitMQ path has been load-tested and observed in production-like conditions.
+
 ### Database connection pool and startup readiness
 
 The API and worker share SQLAlchemy's configured database engine. For PostgreSQL, configure an explicit bounded `QueuePool`; do not rely on driver defaults or open a new connection per request.

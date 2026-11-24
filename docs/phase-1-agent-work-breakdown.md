@@ -12,6 +12,10 @@ A signed-in user can upload one valid image and receive a processing post. A wor
 
 Not included: feeds, ranking, stories, videos, replies to comments, private accounts, notifications, Redis, Celery, a public MinIO bucket, malware scanning, and frontend work.
 
+### Deferred messaging note
+
+Do not add RabbitMQ in any Phase 1 packet. After the polling worker and its idempotent handlers are proven, RabbitMQ may replace polling execution with `outbox publisher -> RabbitMQ -> consumer worker`. PostgreSQL outbox writes remain mandatory so database changes and event records are committed together. See the “Deferred RabbitMQ upgrade path” in `phase-1-social-backend-design.md` before planning that migration.
+
 ## Project facts agents must not rediscover
 
 | Topic | Existing project decision |
