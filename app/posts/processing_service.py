@@ -24,7 +24,7 @@ import threading
 from datetime import datetime, timedelta
 
 from botocore.exceptions import BotoCoreError, ClientError
-from sqlalchemy import update
+from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session, sessionmaker
@@ -42,6 +42,7 @@ from app.activity.service import (
 from app.core.config import settings
 from app.core.storage import (
     StorageObjectTooLargeError,
+    delete_object,
     delete_post_object,
     get_post_object_bytes,
     make_display_key,
@@ -55,6 +56,7 @@ from app.social.models import UserStats
 logger = logging.getLogger("pixelbase.posts.processing")
 
 EVENT_MEDIA_PROCESS_REQUESTED = "post.media_process_requested"
+EVENT_MEDIA_CLEANUP_REQUESTED = "post.media_cleanup_requested"
 
 
 def _extract_ids(event: OutboxEvent) -> tuple[int, int] | None:
@@ -152,6 +154,38 @@ def _complete_noop(
             db.commit()
         else:
             db.rollback()
+
+
+def _post_is_confirmed_deleted(
+    session_factory: sessionmaker[Session],
+    *,
+    post_id: int,
+) -> bool:
+    """Return True only when a post completed its soft-delete transition."""
+    with session_factory() as db:
+        post = db.get(Post, post_id)
+        return post is not None and post.status == "deleted" and post.deleted_at is not None
+
+
+def _discard_late_derived_variants_after_delete(
+    session_factory: sessionmaker[Session],
+    *,
+    post_id: int,
+    display_key: str,
+    thumbnail_key: str,
+) -> None:
+    """Remove variants written by a media worker that lost a delete race."""
+    if not _post_is_confirmed_deleted(session_factory, post_id=post_id):
+        return
+    for key in (display_key, thumbnail_key):
+        try:
+            delete_post_object(key)
+        except Exception:
+            logger.warning(
+                "Could not discard late derived variant post_id=%d",
+                post_id,
+                exc_info=True,
+            )
 
 
 _EXPECTED_PROCESSING_ERRORS = (
@@ -545,5 +579,237 @@ def process_media_event(
         # mutate media/post/counters — record the duplicate/obsolete event complete.
         db.rollback()
 
+    _discard_late_derived_variants_after_delete(
+        session_factory,
+        post_id=post_id,
+        display_key=display_key,
+        thumbnail_key=thumbnail_key,
+    )
     _complete_noop(session_factory, event_id=event.id, worker_id=worker_id, now=done_time)
+    return True
+
+
+def _extract_cleanup_post_id(event: OutboxEvent) -> int | None:
+    """
+    Validate and extract ``post_id`` for ``post.media_cleanup_requested``.
+    Requires ``aggregate_type == "post"``, ``payload_json == {"post_id": post_id}``,
+    and ``aggregate_id == post_id``.
+    """
+    if event.aggregate_type != "post":
+        return None
+    payload = event.payload_json
+    if not isinstance(payload, dict):
+        return None
+    post_id = payload.get("post_id")
+    if type(post_id) is not int or post_id <= 0:
+        return None
+    if event.aggregate_id != post_id:
+        return None
+    return post_id
+
+
+def _record_cleanup_failure(
+    session_factory: sessionmaker[Session],
+    *,
+    event: OutboxEvent,
+    worker_id: str,
+    post_id: int,
+    err_msg: str,
+    fail_time: datetime,
+    force_terminal: bool = False,
+) -> None:
+    """
+    Persist retryable backoff or terminal failure for a cleanup event.
+    Never restores or republishes the post, and never marks media deleted on failure.
+    """
+    is_terminal = force_terminal or (event.attempts >= settings.post_worker_max_attempts)
+
+    with session_factory() as db:
+        if is_terminal:
+            updated = mark_event_failed(
+                db,
+                event_id=event.id,
+                worker_id=worker_id,
+                error_message=err_msg,
+            )
+        else:
+            backoff_seconds = compute_backoff_seconds(event.attempts)
+            next_available = fail_time + timedelta(seconds=backoff_seconds)
+            updated = mark_event_retry(
+                db,
+                event_id=event.id,
+                worker_id=worker_id,
+                error_message=err_msg,
+                available_at=next_available,
+            )
+
+        if updated:
+            db.commit()
+        else:
+            db.rollback()
+
+    logger.warning(
+        "Media cleanup failed event_id=%d post_id=%d attempts=%d terminal=%s error=%s",
+        event.id,
+        post_id,
+        event.attempts,
+        is_terminal,
+        err_msg,
+    )
+
+
+def process_cleanup_event(
+    session_factory: sessionmaker[Session],
+    event: OutboxEvent,
+    *,
+    worker_id: str,
+    now: datetime | None = None,
+) -> bool:
+    """
+    Process a claimed ``post.media_cleanup_requested`` outbox event.
+
+    Deletes every server-recorded storage key (original, display, thumbnail)
+    for all non-deleted ``PostMedia`` rows of the deleted post using strict
+    deletion so storage failures trigger bounded retries. On full deletion
+    success, atomically marks relevant ``PostMedia`` rows ``deleted`` and
+    completes the outbox event without hard-deleting database rows.
+    """
+    current_time = as_utc(now)
+    post_id = _extract_cleanup_post_id(event)
+    if post_id is None:
+        _fail_terminal_without_media(
+            session_factory,
+            event_id=event.id,
+            worker_id=worker_id,
+            error_message="InvalidEventPayload: missing or invalid post_id",
+        )
+        return False
+
+    # ------------------------------------------------------------------
+    # 1. Short read transaction: verify deleted post and collect keys
+    # ------------------------------------------------------------------
+    keys_to_delete: list[str] = []
+    with session_factory() as db:
+        post = db.get(Post, post_id)
+        if post is None:
+            _complete_noop_result = mark_event_completed(
+                db, event_id=event.id, worker_id=worker_id, now=current_time
+            )
+            db.commit() if _complete_noop_result else db.rollback()
+            return True
+
+        if post.status != "deleted" or post.deleted_at is None:
+            if mark_event_failed(
+                db,
+                event_id=event.id,
+                worker_id=worker_id,
+                error_message="InvalidTargetState: post is not deleted",
+            ):
+                db.commit()
+            else:
+                db.rollback()
+            return False
+
+        media_rows = db.scalars(
+            select(PostMedia)
+            .where(PostMedia.post_id == post_id)
+            .order_by(PostMedia.id.asc())
+        ).all()
+
+        non_deleted_media = [m for m in media_rows if m.status != "deleted"]
+        if not non_deleted_media:
+            # Already cleaned up (duplicate cleanup event or post had no media).
+            if mark_event_completed(
+                db, event_id=event.id, worker_id=worker_id, now=current_time
+            ):
+                db.commit()
+            else:
+                db.rollback()
+            return True
+
+        seen_keys: dict[str, None] = {}
+        for media in non_deleted_media:
+            for key in (media.original_key, media.display_key, media.thumbnail_key):
+                if key:
+                    seen_keys[key] = None
+        keys_to_delete = list(seen_keys.keys())
+        db.rollback()
+
+    # ------------------------------------------------------------------
+    # 2. Outside any DB transaction: strictly delete every unique object key
+    # ------------------------------------------------------------------
+    try:
+        with _LeaseHeartbeat(
+            session_factory,
+            event_id=event.id,
+            worker_id=worker_id,
+            lease_seconds=settings.post_worker_lease_seconds,
+            enabled=(now is None),
+        ):
+            for key in keys_to_delete:
+                delete_object(key)
+    except (ClientError, BotoCoreError, OSError) as exc:
+        _record_cleanup_failure(
+            session_factory,
+            event=event,
+            worker_id=worker_id,
+            post_id=post_id,
+            err_msg=sanitize_error(exc),
+            fail_time=as_utc(now),
+            force_terminal=False,
+        )
+        return False
+    except Exception as exc:
+        logger.exception(
+            "Unexpected error during media cleanup event_id=%d post_id=%d exc_type=%s",
+            event.id,
+            post_id,
+            type(exc).__name__,
+        )
+        _record_cleanup_failure(
+            session_factory,
+            event=event,
+            worker_id=worker_id,
+            post_id=post_id,
+            err_msg=f"UnexpectedCleanupError: {type(exc).__name__}",
+            fail_time=as_utc(now),
+            force_terminal=True,
+        )
+        return False
+
+    # ------------------------------------------------------------------
+    # 3. Short atomic commit: mark media rows deleted & complete outbox event
+    # ------------------------------------------------------------------
+    done_time = as_utc(now)
+    with session_factory() as db:
+        if not mark_event_completed(
+            db,
+            event_id=event.id,
+            worker_id=worker_id,
+            now=done_time,
+        ):
+            db.rollback()
+            logger.warning(
+                "Lost outbox lease before cleanup commit event_id=%d post_id=%d",
+                event.id,
+                post_id,
+            )
+            return False
+
+        db.execute(
+            update(PostMedia)
+            .where(
+                PostMedia.post_id == post_id,
+                PostMedia.status != "deleted",
+            )
+            .values(status="deleted")
+        )
+        db.commit()
+
+    logger.info(
+        "Completed media cleanup post_id=%d keys_deleted=%d event_id=%d",
+        post_id,
+        len(keys_to_delete),
+        event.id,
+    )
     return True

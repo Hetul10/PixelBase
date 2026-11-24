@@ -16,6 +16,7 @@ from app.activity import models as activity_models  # noqa: F401
 from app.users.router import router as users_router
 from app.users.profile_router import router as profile_router
 from app.posts.router import router as posts_router
+from app.posts.media_router import router as media_router
 from app.social.router import router as social_router
 
 configure_logging()
@@ -67,6 +68,7 @@ app.add_middleware(
 app.include_router(users_router)
 app.include_router(profile_router)
 app.include_router(posts_router)
+app.include_router(media_router)
 app.include_router(social_router)
 app.include_router(log_router)
 

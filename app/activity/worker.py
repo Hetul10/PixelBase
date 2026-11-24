@@ -25,13 +25,18 @@ from app.activity.models import OutboxEvent
 from app.activity.service import claim_next_event
 from app.core.database import SessionLocal, check_database_connection
 from app.posts.processing_service import (
+    EVENT_MEDIA_CLEANUP_REQUESTED,
     EVENT_MEDIA_PROCESS_REQUESTED,
+    process_cleanup_event,
     process_media_event,
 )
 
 logger = logging.getLogger("pixelbase.worker")
 
-SUPPORTED_EVENT_TYPES: tuple[str, ...] = (EVENT_MEDIA_PROCESS_REQUESTED,)
+SUPPORTED_EVENT_TYPES: tuple[str, ...] = (
+    EVENT_MEDIA_PROCESS_REQUESTED,
+    EVENT_MEDIA_CLEANUP_REQUESTED,
+)
 
 
 def generate_worker_id() -> str:
@@ -50,6 +55,13 @@ def dispatch_event(
     """Route a claimed OutboxEvent to its domain handler."""
     if event.event_type == EVENT_MEDIA_PROCESS_REQUESTED:
         return process_media_event(
+            session_factory,
+            event,
+            worker_id=worker_id,
+            now=now,
+        )
+    if event.event_type == EVENT_MEDIA_CLEANUP_REQUESTED:
+        return process_cleanup_event(
             session_factory,
             event,
             worker_id=worker_id,
