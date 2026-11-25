@@ -99,7 +99,7 @@
 .app-layout {
   display: grid;
   min-height: calc(100svh - 76px);
-  grid-template-columns: 215px minmax(0, 850px);
+  grid-template-columns: 3.5rem minmax(0, 850px);
   gap: clamp(40px, 8vw, 120px);
   max-width: var(--content-max);
   margin: 0 auto;
@@ -109,12 +109,36 @@
 .sidebar {
   position: sticky;
   top: 28px;
+  z-index: var(--z-dropdown);
   display: flex;
   align-self: start;
-  min-height: 390px;
   flex-direction: column;
+  width: 100%;
+  padding: 8px 4px;
+  border-radius: var(--radius-md);
+}
+
+.sidebar:is(:hover, :has(:focus-visible)) {
+  width: 215px;
+  min-height: 390px;
   padding: 8px 14px 12px 0;
   border-right: 1px solid var(--hairline);
+  background: var(--bg);
+  box-shadow: var(--shadow-card);
+}
+
+.sidebar:not(:hover, :has(:focus-visible)) :is(.sidebar-label, .sidebar-note, .nav-item span) {
+  display: none;
+}
+
+.sidebar:not(:hover, :has(:focus-visible)) .nav-item {
+  justify-content: center;
+  min-height: 2.75rem;
+  padding-inline: 0;
+}
+
+.sidebar:not(:hover, :has(:focus-visible)) .nav-item::before {
+  content: none;
 }
 
 .sidebar-label,
