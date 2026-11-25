@@ -4,8 +4,12 @@ function authHeaders(auth) {
   return { Authorization: `Bearer ${auth.access_token}`, ...jsonHeaders() };
 }
 
-export function getProfile(auth) {
-  return apiRequest('/profile', { headers: authHeaders(auth) });
+export function getProfile(auth, signal) {
+  return apiRequest('/profile', { headers: authHeaders(auth), signal });
+}
+
+export function getProfileStats(auth, signal) {
+  return apiRequest('/profile/stats', { headers: authHeaders(auth), signal });
 }
 
 export function updateProfile(auth, profile) {

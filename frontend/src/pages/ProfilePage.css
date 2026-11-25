@@ -98,8 +98,7 @@
   line-height: 1.6;
 }
 
-.profile-stats { display: flex; gap: 44px; margin-top: 52px; }
-.profile-stats div { display: grid; gap: 5px; }
+.profile-stats { display: grid; justify-items: start; gap: 5px; margin-top: 52px; }
 .profile-stats strong { font-size: 25px; }
 .profile-stats span { color: var(--muted); font-size: 11px; }
 

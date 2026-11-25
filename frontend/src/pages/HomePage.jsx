@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Brand } from '../components/Brand';
 import { AppNavigation } from '../components/AppNavigation';
-import { getProfile } from '../services/profile';
 import './HomePage.css';
 
 function Avatar({ label = 'PB', image, large = false }) {
@@ -20,26 +19,7 @@ function formatToday() {
   return new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' }).format(new Date());
 }
 
-function ProfileStats() {
-  const stats = [
-    { value: '01', label: 'Profile' },
-    { value: '00', label: 'Posts' },
-    { value: '00', label: 'Followers' },
-  ];
-
-  return (
-    <div className="stat-row">
-      {stats.map((stat) => (
-        <div key={stat.label}>
-          <strong>{stat.value}</strong>
-          <span>{stat.label}</span>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function ActivityCard() {
+function ActivityCard({ stats }) {
   return (
     <article className="activity-card">
       <div className="card-heading">
@@ -49,42 +29,24 @@ function ActivityCard() {
         </div>
         <span className="status-dot">Live</span>
       </div>
-      <ProfileStats />
-      <div className="empty-state">
-        <SparkleIcon />
-        <p>Your first post will<br />live here.</p>
+      <div className="stat-row">
+        <strong>{stats?.post_count ?? '—'}</strong>
+        <span>Posts</span>
       </div>
+      {stats?.post_count === 0 && (
+        <div className="empty-state">
+          <SparkleIcon />
+          <p>Your first post will<br />live here.</p>
+        </div>
+      )}
     </article>
   );
 }
 
-export function HomePage({ auth, onLogout, onCreatePost }) {
-  const [profile, setProfile] = useState(null);
-  const [profileLoading, setProfileLoading] = useState(true);
-  const [profileError, setProfileError] = useState('');
+export function HomePage({ onLogout, onCreatePost, stats, profile, profileError }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settingsMenuRef = useRef(null);
-
-  useEffect(() => {
-    let active = true;
-    setProfileLoading(true);
-    setProfileError('');
-
-    getProfile(auth)
-      .then((nextProfile) => {
-        if (active) setProfile(nextProfile);
-      })
-      .catch((error) => {
-        if (active) setProfileError(error.message);
-      })
-      .finally(() => {
-        if (active) setProfileLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [auth]);
+  const profileLoading = !profile && !profileError;
 
   useEffect(() => {
     if (!settingsOpen) return undefined;
@@ -105,7 +67,7 @@ export function HomePage({ auth, onLogout, onCreatePost }) {
     };
   }, [settingsOpen]);
 
-  const username = profile?.username || auth.username || 'there';
+  const username = profile?.username;
 
   return (
     <main className="app-shell">
@@ -126,11 +88,10 @@ export function HomePage({ auth, onLogout, onCreatePost }) {
         </div>
       </header>
 
-      <p className="phase-label">Phase 1 <span>-</span> Profile foundation</p>
       <div className="app-layout">
         <aside className="sidebar">
           <p className="sidebar-label">Workspace</p>
-          <AppNavigation current="home" onCreatePost={() => onCreatePost(profile)} />
+          <AppNavigation current="home" onCreatePost={onCreatePost} />
           <p className="sidebar-note"><span aria-hidden="true">✦</span>Your place to share<br />what matters.</p>
         </aside>
 
@@ -140,14 +101,14 @@ export function HomePage({ auth, onLogout, onCreatePost }) {
               <p className="eyebrow">{formatToday()}</p>
               <h1>Make space for<br /><em>what matters.</em></h1>
               {profileLoading && <p className="home-subcopy">Loading your profile...</p>}
-              {!profileLoading && profileError && <p className="home-subcopy">We could not load your profile. Welcome back, @{username}.</p>}
+              {profileError && <p className="home-subcopy">We could not load your profile.</p>}
               {!profileLoading && !profileError && <p className="home-subcopy">Welcome back, @{username}. Your creative corner is ready when you are.</p>}
             </div>
             <a className="hero-avatar-link" href="#profile" aria-label="Open your profile">
               <Avatar label={username} image={profile?.avatar_url} large />
             </a>
           </div>
-          <ActivityCard />
+          <ActivityCard stats={stats} />
         </section>
       </div>
     </main>

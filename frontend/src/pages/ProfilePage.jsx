@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Brand } from '../components/Brand';
-import { getDefaultAvatar, getProfile, updateProfile, uploadAvatar } from '../services/profile';
+import { getDefaultAvatar, updateProfile, uploadAvatar } from '../services/profile';
 import { clampCropOffset, createInitialsAvatar, getCropSourceRect, initials } from '../utils/avatar';
 import './ProfilePage.css';
 import './CropAvatar.css';
@@ -22,10 +22,6 @@ function ArrowIcon() {
 
 function SparkleIcon() {
   return <svg className="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 1.6 6.4L20 11l-6.4 1.6L12 19l-1.6-6.4L4 11l6.4-1.6L12 3Z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" /></svg>;
-}
-
-function ProfileStats() {
-  return <div className="profile-stats"><div><strong>01</strong><span>Profile</span></div><div><strong>00</strong><span>Posts</span></div><div><strong>00</strong><span>Followers</span></div></div>;
 }
 
 function AvatarEditor({ avatar, username, busy, dialogRef, onClose, onChooseInitials, onChooseDefault, onSelectFile }) {
@@ -69,9 +65,9 @@ function CropDialog({ source, zoom, offset, busy, dialogRef, imageRef, onClose, 
   );
 }
 
-export function ProfilePage({ auth, onLogout }) {
-  const [profile, setProfile] = useState(null);
-  const [form, setForm] = useState({ username: '', bio: '' });
+export function ProfilePage({ auth, onLogout, stats, profile, profileError, onProfileChange }) {
+  const [draft, setDraft] = useState(null);
+  const form = draft ?? { username: profile?.username ?? '', bio: profile?.bio ?? '' };
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
   const [avatarBusy, setAvatarBusy] = useState(false);
@@ -85,16 +81,6 @@ export function ProfilePage({ auth, onLogout }) {
   const cropOffsetRef = useRef({ x: 0, y: 0 });
   const cropZoomRef = useRef(1);
   const cropFrameRef = useRef(null);
-
-  useEffect(() => {
-    let active = true;
-    getProfile(auth).then((next) => {
-      if (!active) return;
-      setProfile(next);
-      setForm({ username: next.username, bio: next.bio || '' });
-    }).catch((error) => { if (active) setStatus(error.message); });
-    return () => { active = false; };
-  }, [auth]);
 
   useEffect(() => {
     if (!avatarEditorOpen && !cropSource) return undefined;
@@ -111,7 +97,8 @@ export function ProfilePage({ auth, onLogout }) {
   }, []);
 
   function updateField(event) {
-    setForm((current) => ({ ...current, [event.target.name]: event.target.value }));
+    const { name, value } = event.target;
+    setDraft((current) => ({ ...(current ?? form), [name]: value }));
     setStatus('');
   }
 
@@ -121,8 +108,8 @@ export function ProfilePage({ auth, onLogout }) {
     setStatus('');
     try {
       const next = await updateProfile(auth, form);
-      setProfile(next);
-      setForm({ username: next.username, bio: next.bio || '' });
+      onProfileChange(next);
+      setDraft(null);
       setStatus('Profile saved.');
     } catch (error) { setStatus(error.message); } finally { setBusy(false); }
   }
@@ -223,7 +210,7 @@ export function ProfilePage({ auth, onLogout }) {
         setAvatarBusy(true);
         try {
           const next = await uploadAvatar(auth, new File([blob], 'avatar.jpg', { type: 'image/jpeg' }));
-          setProfile(next);
+          onProfileChange(next);
           setCropSource('');
           setStatus('Avatar updated.');
         } catch (error) { setStatus(error.message); } finally { setAvatarBusy(false); }
@@ -247,7 +234,10 @@ export function ProfilePage({ auth, onLogout }) {
           <p className="eyebrow">Public profile</p>
           <h1>{profile?.username ? `@${profile.username}` : 'Your profile'}</h1>
           <p className="profile-intro">A little corner of PixelBase that is entirely yours.</p>
-          <ProfileStats />
+          <div className="profile-stats">
+            <strong>{stats?.post_count ?? '—'}</strong>
+            <span>Posts</span>
+          </div>
         </section>
         <section className="edit-panel">
           <div className="panel-heading"><div><p className="card-kicker">Profile settings</p><h2>Make it yours.</h2></div><span className="edit-mark" aria-hidden="true"><SparkleIcon /></span></div>
@@ -261,7 +251,7 @@ export function ProfilePage({ auth, onLogout }) {
               <button className="ui-button ui-button--primary" type="submit" disabled={busy || !dirty}>{busy ? 'Saving...' : dirty ? 'Save changes' : 'Saved'}{dirty && <ArrowIcon />}</button>
               <p className={`ui-message ${status === 'Profile saved.' || status === 'Avatar updated.' ? 'is-success' : ''}`} role="status" aria-live="polite" aria-atomic="true">{status}</p>
             </form>
-          ) : <p className="profile-status" role="status" aria-live="polite">{status || 'Loading profile...'}</p>}
+          ) : <p className="profile-status" role="status" aria-live="polite">{profileError || 'Loading profile...'}</p>}
           <button type="button" className="ui-button ui-button--ghost mobile-profile-logout" onClick={onLogout}>Log out</button>
         </section>
       </div>

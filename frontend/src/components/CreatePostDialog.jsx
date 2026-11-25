@@ -16,7 +16,7 @@ function PhotoIcon() {
   );
 }
 
-export function CreatePostDialog({ auth, username, avatarUrl, onDismiss }) {
+export function CreatePostDialog({ auth, username, avatarUrl, onDismiss, onPublished }) {
   const dialogRef = useRef(null);
   const inputRef = useRef(null);
   const uploadRef = useRef(null);
@@ -34,6 +34,9 @@ export function CreatePostDialog({ auth, username, avatarUrl, onDismiss }) {
   const processing = post?.status === 'processing';
   const published = post?.status === 'published';
   const processingId = processing ? post.id : null;
+  useEffect(() => {
+    if (published) onPublished();
+  }, [onPublished, published]);
 
   useEffect(() => {
     const dialog = dialogRef.current;

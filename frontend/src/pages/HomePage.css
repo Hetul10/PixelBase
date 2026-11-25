@@ -1,16 +1,27 @@
+html:has(.authenticated-app),
+body:has(.authenticated-app),
+#root:has(.authenticated-app) {
+  overflow-x: clip;
+}
+
 .app-shell {
+  --app-topbar-height: 76px;
+  --app-content-top-space: 58px;
   min-height: 100svh;
-  overflow: auto;
   background: var(--bg);
 }
 
 .topbar {
+  position: sticky;
+  z-index: var(--z-dropdown);
+  top: 0;
   display: flex;
-  height: 76px;
+  height: var(--app-topbar-height);
   align-items: center;
   justify-content: space-between;
   padding: 0 clamp(20px, 5vw, 72px);
   border-bottom: 1px solid var(--hairline);
+  background: var(--bg);
 }
 
 .topbar-actions { display: flex; align-items: center; gap: 22px; }
@@ -84,61 +95,68 @@
   color: var(--ink);
 }
 
-.phase-label {
-  max-width: 1220px;
-  margin: 0 auto;
-  padding: 18px clamp(20px, 5vw, 72px) 0;
-  color: var(--faint);
-  font-size: 11px;
-  letter-spacing: .08em;
-  text-transform: uppercase;
-}
-
-.phase-label span { padding: 0 5px; color: var(--faint); }
-
 .app-layout {
   display: grid;
-  min-height: calc(100svh - 76px);
+  min-height: calc(100svh - var(--app-topbar-height));
   grid-template-columns: 3.5rem minmax(0, 850px);
   gap: clamp(40px, 8vw, 120px);
   max-width: var(--content-max);
   margin: 0 auto;
-  padding: 58px clamp(20px, 5vw, 72px) 80px;
+  padding: var(--app-content-top-space) clamp(20px, 5vw, 72px) 80px;
+}
+
+.app-layout:has(> .sidebar:hover, > .sidebar :focus-visible) {
+  grid-template-columns: 215px minmax(0, 850px);
 }
 
 .sidebar {
   position: sticky;
-  top: 28px;
-  z-index: var(--z-dropdown);
+  top: calc(var(--app-topbar-height) + var(--app-content-top-space));
   display: flex;
   align-self: start;
   flex-direction: column;
-  width: 100%;
-  padding: 8px 4px;
-  border-radius: var(--radius-md);
+  padding: 8px 8px 12px 0;
 }
 
 .sidebar:is(:hover, :has(:focus-visible)) {
-  width: 215px;
   min-height: 390px;
-  padding: 8px 14px 12px 0;
+  padding-right: 14px;
   border-right: 1px solid var(--hairline);
-  background: var(--bg);
-  box-shadow: var(--shadow-card);
 }
 
-.sidebar:not(:hover, :has(:focus-visible)) :is(.sidebar-label, .sidebar-note, .nav-item span) {
+.sidebar:not(:hover, :has(:focus-visible)) .sidebar-label {
+  visibility: hidden;
+}
+
+.sidebar:not(:hover, :has(:focus-visible)) :is(.sidebar-note, .nav-item span) {
   display: none;
-}
-
-.sidebar:not(:hover, :has(:focus-visible)) .nav-item {
-  justify-content: center;
-  min-height: 2.75rem;
-  padding-inline: 0;
 }
 
 .sidebar:not(:hover, :has(:focus-visible)) .nav-item::before {
   content: none;
+}
+
+.sidebar .nav-item,
+.sidebar .nav-item span {
+  min-width: 0;
+}
+
+.sidebar .nav-item span {
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .app-layout { transition: grid-template-columns 180ms ease-out; }
+
+  .sidebar:is(:hover, :has(:focus-visible)) :is(.sidebar-label, .sidebar-note, .nav-item span) {
+    animation: sidebar-label-appear 120ms ease-out 60ms both;
+  }
+}
+
+@keyframes sidebar-label-appear {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 .sidebar-label,
@@ -212,15 +230,14 @@
 
 .stat-row {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
+  justify-items: start;
+  gap: 5px;
   margin-top: 38px;
   padding: 17px 0;
   border-top: 1px solid var(--hairline);
   border-bottom: 1px solid var(--hairline);
 }
 
-.stat-row div { display: grid; gap: 5px; }
 .stat-row strong { font-size: 24px; }
 .stat-row span { color: var(--muted); font-size: 11px; }
 

@@ -20,6 +20,11 @@ class UserRead(BaseModel):
     created_at: datetime
 
 
+class ProfileStatsRead(BaseModel):
+    post_count: int = 0
+    follower_count: int = 0
+
+
 class ProfileUpdate(BaseModel):
     username: str | None = Field(default=None, min_length=3, max_length=30, pattern=r"^[a-zA-Z0-9_.]+$")
     bio: str | None = Field(default=None, max_length=150)

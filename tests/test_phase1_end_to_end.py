@@ -78,6 +78,7 @@ def e2e_env(monkeypatch):
         "app.main.settings",
         settings.model_copy(update={"database_startup_check": False}),
     )
+    monkeypatch.setattr("app.main.seed_default_avatars", lambda: None)
 
     with TestClient(app) as client:
         yield client, test_engine, TestingSessionLocal
@@ -162,6 +163,11 @@ class TestPhase1EndToEnd:
         # 1. Register two users.
         alice_id, alice_token = _register_and_login(client, "alice")
         bob_id, bob_token = _register_and_login(client, "bob")
+        assert client.get("/api/v1/profile/stats").status_code == 401
+        assert client.get("/api/v1/profile/stats", headers=_headers(alice_token)).json() == {
+            "post_count": 0,
+            "follower_count": 0,
+        }
 
         # 2. Alice uploads a valid photo post (202 processing).
         secret_caption = "SECRET_CAPTION_TEXT_12345"
@@ -175,6 +181,7 @@ class TestPhase1EndToEnd:
         assert r_create1.status_code == 202
         post1_id = r_create1.json()["id"]
         assert r_create1.json()["status"] == "processing"
+        assert client.get("/api/v1/profile/stats", headers=_headers(alice_token)).json()["post_count"] == 0
         # Bob cannot see processing post.
         assert client.get(f"/api/v1/posts/{post1_id}", headers=_headers(bob_token)).status_code == 404
 
@@ -197,6 +204,11 @@ class TestPhase1EndToEnd:
         r_follow = client.post("/api/v1/users/alice/follow", headers=_headers(bob_token))
         assert r_follow.status_code == 200
         assert r_follow.json() == {"following": True, "follower_count": 1}
+        assert client.get("/api/v1/profile/stats", headers=_headers(alice_token)).json() == {
+            "post_count": 1,
+            "follower_count": 1,
+        }
+        assert client.get("/api/v1/profile/stats", headers=_headers(bob_token)).json()["post_count"] == 0
 
         r_like = client.put(f"/api/v1/posts/{post1_id}/like", headers=_headers(bob_token))
         assert r_like.status_code == 200

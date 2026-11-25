@@ -10,9 +10,10 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.storage import copy_object, delete_object, read_object, seed_default_avatars, upload_object
+from app.social.models import UserStats
 from app.users.models import User
 from app.users.router import get_current_user
-from app.users.schemas import ProfileUpdate, UserRead
+from app.users.schemas import ProfileStatsRead, ProfileUpdate, UserRead
 
 
 router = APIRouter(prefix="/api/v1/profile", tags=["profile"])
@@ -46,6 +47,17 @@ def _matches_avatar_signature(contents: bytes, content_type: str) -> bool:
 @router.get("", response_model=UserRead)
 def read_profile(current_user: User = Depends(get_current_user)):
     return current_user
+
+
+@router.get("/stats", response_model=ProfileStatsRead)
+def read_profile_stats(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    counters = db.get(UserStats, current_user.id)
+    if counters is None:
+        return ProfileStatsRead()
+    return ProfileStatsRead(post_count=counters.post_count, follower_count=counters.follower_count)
 
 
 @router.patch("", response_model=UserRead)
