@@ -1,9 +1,9 @@
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from jose import JWTError, jwt
-from sqlalchemy import or_, select
+from sqlalchemy import or_, select, update
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -35,14 +35,30 @@ def register(payload: UserCreate, db: Session = Depends(get_db)):
 
 
 @router.post("/login", response_model=Token)
-def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
+def login(
+    request: Request,
+    form_data: OAuth2PasswordRequestForm = Depends(),
+    db: Session = Depends(get_db),
+):
+    if settings.rate_limit_enabled:
+        # Import lazily because rate_limit also depends on get_current_user.
+        from app.core.rate_limit import rate_limiter
+
+        rate_limiter.check_login(
+            identifier=form_data.username.strip(),
+            client_ip=request.client.host if request.client else "unknown",
+            ip_limit=settings.rate_limit_login_ip_max,
+            identifier_limit=settings.rate_limit_login_identifier_max,
+            window_seconds=settings.rate_limit_window_seconds,
+        )
+
     user = db.scalar(
         select(User).where(
             or_(User.email == form_data.username, User.username == form_data.username)
         )
     )
     if not user or not verify_password(form_data.password, user.hashed_password):
-        logger.warning("Login failed identifier=%s", form_data.username)
+        logger.warning("Login failed")
         raise HTTPException(status_code=401, detail="Incorrect email or password")
     logger.info("Login succeeded username=%s", user.username)
     return issue_tokens(user, db)
@@ -58,17 +74,29 @@ def issue_tokens(user: User, db: Session) -> Token:
 
 @router.post("/refresh", response_model=Token)
 def refresh(payload: RefreshRequest, db: Session = Depends(get_db)):
-    token_record = db.scalar(select(RefreshToken).where(RefreshToken.token_hash == hash_token(payload.refresh_token)))
     now = datetime.now(UTC)
-    expires_at = token_record.expires_at.replace(tzinfo=UTC) if token_record and token_record.expires_at.tzinfo is None else (token_record.expires_at if token_record else None)
-    if not token_record or token_record.revoked_at or expires_at <= now:
+    # Consume the token with a conditional UPDATE. Concurrent refresh attempts
+    # serialize on this row; exactly one can change revoked_at from NULL.
+    user_id = db.scalar(
+        update(RefreshToken)
+        .where(
+            RefreshToken.token_hash == hash_token(payload.refresh_token),
+            RefreshToken.revoked_at.is_(None),
+            RefreshToken.expires_at > now,
+        )
+        .values(revoked_at=now)
+        .returning(RefreshToken.user_id)
+    )
+    if user_id is None:
+        db.rollback()
         raise HTTPException(status_code=401, detail="Invalid or expired refresh token")
 
-    user = db.get(User, token_record.user_id)
+    user = db.get(User, user_id)
     if not user:
+        db.rollback()
         raise HTTPException(status_code=401, detail="Invalid refresh token")
 
-    token_record.revoked_at = now
+    # issue_tokens commits both token consumption and replacement issuance.
     result = issue_tokens(user, db)
     return result
 

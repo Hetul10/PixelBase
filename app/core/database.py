@@ -48,6 +48,7 @@ def _build_engine(database_url: str) -> Engine:
             database_url,
             connect_args={"check_same_thread": False},
             poolclass=StaticPool,
+            hide_parameters=True,
         )
 
     # PostgreSQL (or any non-SQLite dialect)
@@ -58,6 +59,7 @@ def _build_engine(database_url: str) -> Engine:
         "pool_timeout": settings.database_pool_timeout_seconds,
         "pool_recycle": settings.database_pool_recycle_seconds,
         "pool_pre_ping": settings.database_pool_pre_ping,
+        "hide_parameters": True,
     }
     logger.info(
         "Building PostgreSQL engine: pool_size=%d max_overflow=%d "

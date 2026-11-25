@@ -9,6 +9,7 @@ from app.core.database import check_database_connection, engine
 from app.core.logging_config import configure_logging, get_logger
 from app.core.storage import seed_default_avatars
 from app.core.log_router import router as log_router
+from app.core.request_limits import UploadLimitMiddleware
 from app.users import models  # noqa: F401
 from app.posts import models as posts_models  # noqa: F401
 from app.social import models as social_models  # noqa: F401
@@ -58,6 +59,7 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="PixelBase API", version="0.1.0", lifespan=lifespan)
+app.add_middleware(UploadLimitMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[origin.strip() for origin in settings.cors_origins.split(",") if origin.strip()],

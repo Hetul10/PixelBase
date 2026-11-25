@@ -22,7 +22,7 @@ import logging
 import threading
 import time
 import uuid
-from collections import defaultdict, deque
+from collections import deque
 from collections.abc import Callable
 from typing import TypeVar
 
@@ -39,21 +39,26 @@ T = TypeVar("T")
 
 class InProcessRateLimiter:
     """
-    Thread-safe per-process sliding-window rate limiter keyed by
-    ``(action, user_id, client_ip)``.
+    Thread-safe per-process sliding-window limiter with independent user and
+    IP buckets. Expired buckets are periodically removed to bound memory use.
 
     NOTE: Per-process only; must be backed by shared storage (e.g. Redis)
     before multi-process deployment.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, *, max_buckets: int = 100_000) -> None:
         self._lock = threading.Lock()
-        self._hits: dict[tuple[str, int, str], deque[float]] = defaultdict(deque)
+        self._hits: dict[tuple[str, int, str], deque[float]] = {}
+        self._windows: dict[tuple[str, int, str], int] = {}
+        self._last_prune = 0.0
+        self._max_buckets = max_buckets
 
     def reset(self) -> None:
         """Clear all recorded hits (useful for test isolation)."""
         with self._lock:
             self._hits.clear()
+            self._windows.clear()
+            self._last_prune = 0.0
 
     def check(
         self,
@@ -65,8 +70,8 @@ class InProcessRateLimiter:
         window_seconds: int,
     ) -> None:
         """
-        Record one hit for ``(action, user_id, client_ip)`` or raise HTTP 429
-        if ``limit`` has already been reached within ``window_seconds``.
+        Record a hit in independent user and IP buckets or raise HTTP 429 if
+        either bucket has reached ``limit`` within ``window_seconds``.
         """
         if limit <= 0 or window_seconds <= 0:
             raise HTTPException(
@@ -74,22 +79,100 @@ class InProcessRateLimiter:
                 detail=f"Rate limit exceeded for {action}; please try again later",
             )
 
+        self._check_keys(
+            [
+                (f"{action}:user", user_id, ""),
+                (f"{action}:ip", 0, client_ip),
+            ],
+            limit=limit,
+            window_seconds=window_seconds,
+            action=action,
+        )
+
+    def check_login(
+        self,
+        *,
+        identifier: str,
+        client_ip: str,
+        ip_limit: int,
+        identifier_limit: int,
+        window_seconds: int,
+    ) -> None:
+        """Limit login attempts independently by source IP and account identifier."""
+        self._check_keys(
+            [
+                ("auth.login.ip", 0, client_ip),
+                ("auth.login.identifier", 0, identifier.casefold()),
+            ],
+            limit=min(ip_limit, identifier_limit),
+            limits=(ip_limit, identifier_limit),
+            window_seconds=window_seconds,
+            action="auth.login",
+        )
+
+    def _check_keys(
+        self,
+        keys: list[tuple[str, int, str]],
+        *,
+        limit: int,
+        limits: tuple[int, ...] | None = None,
+        window_seconds: int,
+        action: str,
+    ) -> None:
+        active_limits = limits or (limit,) * len(keys)
+        if window_seconds <= 0 or any(value <= 0 for value in active_limits):
+            raise HTTPException(
+                status_code=429,
+                detail=f"Rate limit exceeded for {action}; please try again later",
+            )
+
         now = time.monotonic()
-        cutoff = now - window_seconds
-        key = (action, user_id, client_ip)
-
         with self._lock:
-            bucket = self._hits[key]
-            while bucket and bucket[0] <= cutoff:
-                bucket.popleft()
+            self._prune_locked(now)
+            missing_count = sum(1 for key in keys if key not in self._hits)
+            if len(self._hits) + missing_count > self._max_buckets:
+                self._prune_locked(now, force=True)
+                missing_count = sum(1 for key in keys if key not in self._hits)
+                if len(self._hits) + missing_count > self._max_buckets:
+                    raise HTTPException(status_code=429, detail="Rate limiter is at capacity")
 
-            if len(bucket) >= limit:
+            buckets = []
+            for key in keys:
+                bucket = self._hits.get(key)
+                if bucket is None:
+                    bucket = deque()
+                    self._hits[key] = bucket
+                self._windows[key] = window_seconds
+                buckets.append(bucket)
+                key_cutoff = now - window_seconds
+                while bucket and bucket[0] <= key_cutoff:
+                    bucket.popleft()
+            if any(len(bucket) >= cap for bucket, cap in zip(buckets, active_limits)):
+                self._remove_empty_buckets_locked(keys)
                 raise HTTPException(
                     status_code=429,
                     detail=f"Rate limit exceeded for {action}; please try again later",
                 )
+            for bucket in buckets:
+                bucket.append(now)
 
-            bucket.append(now)
+    def _remove_empty_buckets_locked(self, keys: list[tuple[str, int, str]]) -> None:
+        for key in keys:
+            if not self._hits.get(key):
+                self._hits.pop(key, None)
+                self._windows.pop(key, None)
+
+    def _prune_locked(self, now: float, *, force: bool = False) -> None:
+        if not force and now - self._last_prune < 10:
+            return
+        self._last_prune = now
+        for key, bucket in list(self._hits.items()):
+            cutoff = now - self._windows.get(key, 1)
+            while bucket and bucket[0] <= cutoff:
+                bucket.popleft()
+            if not bucket:
+                self._hits.pop(key, None)
+                self._windows.pop(key, None)
 
 
 rate_limiter = InProcessRateLimiter()
@@ -124,7 +207,7 @@ def get_request_id(request: Request) -> str:
 def require_rate_limit(action: str) -> Callable[..., None]:
     """
     Return a FastAPI dependency that enforces the per-process rate limit for
-    ``action`` keyed by ``(action, current_user.id, client_ip)``.
+    ``action`` independently by authenticated user and client IP.
     """
 
     def _dependency(

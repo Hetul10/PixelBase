@@ -9,6 +9,8 @@ py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 Copy-Item .env.example .env
+# Set POSTGRES_PASSWORD and the matching password in DATABASE_URL, a random
+# JWT_SECRET, and matching MINIO_ACCESS_KEY / MINIO_SECRET_KEY in .env.
 docker compose up -d db
 alembic upgrade head
 fastapi dev app/main.py
@@ -21,7 +23,7 @@ docker compose up -d minio
 ```
 
 MinIO's API is available at <http://127.0.0.1:9000> and its console at <http://127.0.0.1:9001>.
-The local credentials are `minioadmin` / `minioadmin`. Set `MINIO_LICENSE_PATH` in `.env` to your AIStor license path; Compose mounts it read-only and starts the licensed container. The application creates the `pixelbase` bucket on the first avatar upload.
+Set the MinIO credentials and `MINIO_LICENSE_PATH` in `.env`; Compose mounts the license read-only. The application creates the `pixelbase` bucket on the first avatar upload. Keep `.env` private and out of Git. Existing PostgreSQL and MinIO volumes retain their initialized credentials; changing `.env` alone does not rotate them.
 
 To start the backend and frontend together from Git Bash, WSL, or another Bash shell:
 

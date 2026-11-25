@@ -10,6 +10,14 @@ Packet J requirements:
   production engine.
 """
 
+import os
+
+# Keep tests independent of a developer's ignored .env file. These values are
+# test-only and must never be used to run the application outside the suite.
+os.environ.setdefault("JWT_SECRET", "test-only-signing-secret-0123456789abcdef")
+os.environ.setdefault("MINIO_ACCESS_KEY", "test-only-access")
+os.environ.setdefault("MINIO_SECRET_KEY", "test-only-secret")
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -17,11 +25,13 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.core.database import Base, get_db
+from app.core.rate_limit import rate_limiter
 from app.main import app
 
 
 @pytest.fixture()
 def client(monkeypatch):
+    rate_limiter.reset()
     # ------------------------------------------------------------------
     # 1. Build an isolated in-memory SQLite engine for this test.
     # ------------------------------------------------------------------
@@ -56,6 +66,7 @@ def client(monkeypatch):
     with TestClient(app) as test_client:
         yield test_client
 
+    rate_limiter.reset()
     app.dependency_overrides.clear()
     Base.metadata.drop_all(test_engine)
 

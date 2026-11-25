@@ -1,4 +1,7 @@
 .env
+.env.*
+!.env.example
+minio.license
 .venv/
 __pycache__/
 *.py[cod]

@@ -1,5 +1,8 @@
 import pytest
-from app.core.config import settings
+from pydantic import ValidationError
+
+from app.core.config import Settings, settings
+from app.core.rate_limit import rate_limiter
 
 
 def register(client, email="person@example.com", username="person", password="correct-password"):
@@ -57,6 +60,24 @@ def test_login_rejects_invalid_credentials(client):
     response = login(client, password="wrong-password")
     assert response.status_code == 401
     assert response.json()["detail"] == "Incorrect email or password"
+
+
+def test_login_rate_limits_source_ip_across_identifiers(client, monkeypatch):
+    rate_limiter.reset()
+    monkeypatch.setattr(settings, "rate_limit_login_ip_max", 2)
+    monkeypatch.setattr(settings, "rate_limit_login_identifier_max", 10)
+
+    assert login(client, "first@example.com", "wrong-password").status_code == 401
+    assert login(client, "second@example.com", "wrong-password").status_code == 401
+    limited = login(client, "third@example.com", "wrong-password")
+
+    assert limited.status_code == 429
+    rate_limiter.reset()
+
+
+def test_jwt_secret_rejects_known_placeholder():
+    with pytest.raises(ValidationError):
+        Settings(jwt_secret="change-this-in-development")
 
 
 def test_protected_me_requires_authentication(client):
@@ -242,7 +263,7 @@ def test_profile_avatar_upload_returns_avatar_url(client, monkeypatch):
     response = client.post(
         "/api/v1/profile/avatar",
         headers={"Authorization": f"Bearer {token}"},
-        files={"file": ("avatar.png", b"fake image bytes", "image/png")},
+        files={"file": ("avatar.png", b"\x89PNG\r\n\x1a\nvalid-test-payload", "image/png")},
     )
     assert response.status_code == 200
     assert response.json()["avatar_url"].startswith("/api/v1/profile/avatar/avatars/")
@@ -257,3 +278,58 @@ def test_profile_avatar_upload_rejects_non_images(client):
         files={"file": ("notes.txt", b"not an image", "text/plain")},
     )
     assert response.status_code == 415
+
+
+def test_avatar_reader_rejects_non_avatar_storage_keys(client, monkeypatch):
+    from app.users import profile_router
+
+    reads = []
+    monkeypatch.setattr(profile_router, "read_object", lambda key: reads.append(key))
+    keys = [
+        "uploads/00000000000000000000000000000000/source",
+        "posts/1/1/display.webp",
+        "defaults/unknown.svg",
+        "avatars/../posts/1/1/display.webp",
+    ]
+
+    for key in keys:
+        response = client.get(f"/api/v1/profile/avatar/{key}")
+        assert response.status_code == 404
+        assert response.json()["detail"] == "Avatar not found"
+
+    assert reads == []
+
+
+def test_avatar_reader_accepts_generated_default_avatar_copy_key(client, monkeypatch):
+    from io import BytesIO
+
+    from app.users import profile_router
+
+    monkeypatch.setattr(
+        profile_router,
+        "read_object",
+        lambda key: {"Body": BytesIO(b"<svg></svg>"), "ContentType": "text/plain"},
+    )
+    response = client.get(f"/api/v1/profile/avatar/avatars/{'a' * 32}.svg")
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("image/svg+xml")
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.content == b"<svg></svg>"
+
+
+def test_avatar_upload_rejects_mismatched_image_content(client, monkeypatch):
+    from app.users import profile_router
+
+    uploads = []
+    monkeypatch.setattr(profile_router, "upload_object", lambda *args: uploads.append(args))
+    register(client)
+    token = login(client).json()["access_token"]
+    response = client.post(
+        "/api/v1/profile/avatar",
+        headers={"Authorization": f"Bearer {token}"},
+        files={"file": ("avatar.png", b"not a PNG", "image/png")},
+    )
+
+    assert response.status_code == 415
+    assert uploads == []
