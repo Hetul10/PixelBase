@@ -52,6 +52,36 @@ uvicorn app.main:app --reload
 
 Open the API documentation at <http://127.0.0.1:8000/docs>.
 
+## Phase 1 worker and reconciliation commands
+
+Ensure PostgreSQL (`docker compose up -d db` + `alembic upgrade head`) and MinIO (`docker compose up -d minio`) are running before starting the API or worker. Both `app/main.py` and the worker run `check_database_connection()` at startup and fail fast if PostgreSQL is unreachable.
+
+Run the durable outbox media/cleanup worker:
+
+```powershell
+# Process at most one due outbox job and exit cleanly:
+.\.venv\Scripts\python.exe scripts\run-worker.py --once
+
+# Run in continuous polling mode:
+.\.venv\Scripts\python.exe scripts\run-worker.py
+```
+
+Reconcile materialized `UserStats` and `PostStats` counters:
+
+```powershell
+# Dry-run: report drift without changing database rows:
+.\.venv\Scripts\python.exe scripts\reconcile-counters.py
+
+# Apply repairs to drifted counters:
+.\.venv\Scripts\python.exe scripts\reconcile-counters.py --apply
+```
+
+Run the test suite:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q
+```
+
 ## Current endpoints
 
 - `POST /api/v1/auth/register` — create an account

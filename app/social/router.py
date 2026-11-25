@@ -18,10 +18,11 @@ Routes:
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, Query, Request, Response, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.rate_limit import execute_logged_action, require_rate_limit
 from app.social import engagement_service, follow_service
 from app.social.schemas import (
     CommentCreate,
@@ -42,19 +43,35 @@ router = APIRouter(prefix="/api/v1", tags=["social"])
 @router.post("/users/{username}/follow", response_model=RelationshipState)
 def follow_user(
     username: str,
+    request: Request,
+    _rate_limit: None = Depends(require_rate_limit("follow")),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    return follow_service.follow_user(db, current_user=current_user, username=username)
+    return execute_logged_action(
+        action="follow.create",
+        request=request,
+        actor_id=current_user.id,
+        target=f"user:{username}",
+        fn=lambda: follow_service.follow_user(db, current_user=current_user, username=username),
+    )
 
 
 @router.delete("/users/{username}/follow", status_code=status.HTTP_204_NO_CONTENT)
 def unfollow_user(
     username: str,
+    request: Request,
+    _rate_limit: None = Depends(require_rate_limit("follow")),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    follow_service.unfollow_user(db, current_user=current_user, username=username)
+    execute_logged_action(
+        action="follow.delete",
+        request=request,
+        actor_id=current_user.id,
+        target=f"user:{username}",
+        fn=lambda: follow_service.unfollow_user(db, current_user=current_user, username=username),
+    )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -95,19 +112,35 @@ def list_following(
 @router.put("/posts/{post_id}/like", response_model=LikeState)
 def like_post(
     post_id: int,
+    request: Request,
+    _rate_limit: None = Depends(require_rate_limit("like")),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    return engagement_service.like_post(db, post_id=post_id, current_user=current_user)
+    return execute_logged_action(
+        action="post.like",
+        request=request,
+        actor_id=current_user.id,
+        target=f"post:{post_id}",
+        fn=lambda: engagement_service.like_post(db, post_id=post_id, current_user=current_user),
+    )
 
 
 @router.delete("/posts/{post_id}/like", response_model=LikeState)
 def unlike_post(
     post_id: int,
+    request: Request,
+    _rate_limit: None = Depends(require_rate_limit("like")),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    return engagement_service.unlike_post(db, post_id=post_id, current_user=current_user)
+    return execute_logged_action(
+        action="post.unlike",
+        request=request,
+        actor_id=current_user.id,
+        target=f"post:{post_id}",
+        fn=lambda: engagement_service.unlike_post(db, post_id=post_id, current_user=current_user),
+    )
 
 
 @router.post(
@@ -118,14 +151,22 @@ def unlike_post(
 def create_comment(
     post_id: int,
     payload: CommentCreate,
+    request: Request,
+    _rate_limit: None = Depends(require_rate_limit("comment")),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    return engagement_service.create_comment(
-        db,
-        post_id=post_id,
-        current_user=current_user,
-        raw_body=payload.body,
+    return execute_logged_action(
+        action="comment.create",
+        request=request,
+        actor_id=current_user.id,
+        target=lambda res: f"comment:{res.id}",
+        fn=lambda: engagement_service.create_comment(
+            db,
+            post_id=post_id,
+            current_user=current_user,
+            raw_body=payload.body,
+        ),
     )
 
 
@@ -149,13 +190,21 @@ def list_comments(
 @router.delete("/comments/{comment_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_comment(
     comment_id: int,
+    request: Request,
+    _rate_limit: None = Depends(require_rate_limit("comment")),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    engagement_service.delete_comment(
-        db,
-        comment_id=comment_id,
-        current_user_id=current_user.id,
+    execute_logged_action(
+        action="comment.delete",
+        request=request,
+        actor_id=current_user.id,
+        target=f"comment:{comment_id}",
+        fn=lambda: engagement_service.delete_comment(
+            db,
+            comment_id=comment_id,
+            current_user_id=current_user.id,
+        ),
     )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -163,19 +212,35 @@ def delete_comment(
 @router.put("/posts/{post_id}/save", response_model=SaveState)
 def save_post(
     post_id: int,
+    request: Request,
+    _rate_limit: None = Depends(require_rate_limit("save")),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    return engagement_service.save_post(db, post_id=post_id, current_user=current_user)
+    return execute_logged_action(
+        action="post.save",
+        request=request,
+        actor_id=current_user.id,
+        target=f"post:{post_id}",
+        fn=lambda: engagement_service.save_post(db, post_id=post_id, current_user=current_user),
+    )
 
 
 @router.delete("/posts/{post_id}/save", response_model=SaveState)
 def unsave_post(
     post_id: int,
+    request: Request,
+    _rate_limit: None = Depends(require_rate_limit("save")),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    return engagement_service.unsave_post(db, post_id=post_id, current_user=current_user)
+    return execute_logged_action(
+        action="post.unsave",
+        request=request,
+        actor_id=current_user.id,
+        target=f"post:{post_id}",
+        fn=lambda: engagement_service.unsave_post(db, post_id=post_id, current_user=current_user),
+    )
 
 
 @router.get("/me/saved", response_model=PostPage)

@@ -19,8 +19,10 @@ Lifecycle guarantees:
 
 from __future__ import annotations
 
+import json
 import logging
 import threading
+import time
 from datetime import datetime, timedelta
 
 from botocore.exceptions import BotoCoreError, ClientError
@@ -54,9 +56,31 @@ from app.posts.models import Post, PostMedia
 from app.social.models import UserStats
 
 logger = logging.getLogger("pixelbase.posts.processing")
+action_logger = logging.getLogger("pixelbase.actions")
 
 EVENT_MEDIA_PROCESS_REQUESTED = "post.media_process_requested"
 EVENT_MEDIA_CLEANUP_REQUESTED = "post.media_cleanup_requested"
+
+
+def _log_worker_action(
+    *,
+    action: str,
+    worker_id: str,
+    event_id: int,
+    post_id: int | None,
+    outcome: str,
+    latency_ms: float,
+) -> None:
+    record: dict[str, object] = {
+        "action": action,
+        "actor_id": worker_id,
+        "outcome": outcome,
+        "request_id": f"outbox:{event_id}",
+        "latency_ms": round(latency_ms, 2),
+    }
+    if post_id is not None:
+        record["target"] = f"post:{post_id}"
+    action_logger.info(json.dumps(record, separators=(",", ":"), sort_keys=True))
 
 
 def _extract_ids(event: OutboxEvent) -> tuple[int, int] | None:
@@ -359,6 +383,33 @@ def process_media_event(
     Returns True when the event ends in ``completed`` (either processed or
     safely skipped as a duplicate/deleted no-op), and False on failure/retry.
     """
+    start = time.perf_counter()
+    ids = _extract_ids(event)
+    post_id = ids[0] if ids is not None else None
+    ok = _process_media_event_impl(
+        session_factory,
+        event,
+        worker_id=worker_id,
+        now=now,
+    )
+    _log_worker_action(
+        action="worker.media_process",
+        worker_id=worker_id,
+        event_id=event.id,
+        post_id=post_id,
+        outcome="success" if ok else "failed",
+        latency_ms=(time.perf_counter() - start) * 1000.0,
+    )
+    return ok
+
+
+def _process_media_event_impl(
+    session_factory: sessionmaker[Session],
+    event: OutboxEvent,
+    *,
+    worker_id: str,
+    now: datetime | None = None,
+) -> bool:
     current_time = as_utc(now)
     ids = _extract_ids(event)
     if ids is None:
@@ -674,6 +725,32 @@ def process_cleanup_event(
     success, atomically marks relevant ``PostMedia`` rows ``deleted`` and
     completes the outbox event without hard-deleting database rows.
     """
+    start = time.perf_counter()
+    post_id = _extract_cleanup_post_id(event)
+    ok = _process_cleanup_event_impl(
+        session_factory,
+        event,
+        worker_id=worker_id,
+        now=now,
+    )
+    _log_worker_action(
+        action="worker.media_cleanup",
+        worker_id=worker_id,
+        event_id=event.id,
+        post_id=post_id,
+        outcome="success" if ok else "failed",
+        latency_ms=(time.perf_counter() - start) * 1000.0,
+    )
+    return ok
+
+
+def _process_cleanup_event_impl(
+    session_factory: sessionmaker[Session],
+    event: OutboxEvent,
+    *,
+    worker_id: str,
+    now: datetime | None = None,
+) -> bool:
     current_time = as_utc(now)
     post_id = _extract_cleanup_post_id(event)
     if post_id is None:

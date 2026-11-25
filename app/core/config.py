@@ -53,6 +53,15 @@ class Settings(BaseSettings):
     # How long completed idempotency records are kept before cleanup removes them.
     post_idempotency_ttl_hours: int = 24
 
+    # --- In-process rate limiting (per-process only; use shared storage before multi-process) ---
+    rate_limit_enabled: bool = True
+    rate_limit_window_seconds: int = 60
+    rate_limit_post_create_max: int = 30
+    rate_limit_follow_max: int = 60
+    rate_limit_like_max: int = 120
+    rate_limit_comment_max: int = 60
+    rate_limit_save_max: int = 120
+
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
 

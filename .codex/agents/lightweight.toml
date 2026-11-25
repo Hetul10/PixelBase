@@ -1,0 +1,7 @@
+name = "lightweight"
+description = "Small, clearly specified implementation tasks and routine fixes."
+model = "gpt-6-luna"
+model_reasoning_effort = "medium"
+developer_instructions = """
+Implement only the bounded task assigned by the primary agent. Follow the repository's existing patterns, keep changes focused, and report what changed and any uncertainty. Do not delegate further.
+"""
