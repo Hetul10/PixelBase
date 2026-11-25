@@ -117,25 +117,6 @@
   border-right: 1px solid var(--hairline);
 }
 
-.sidebar-profile {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0 0 30px;
-  padding: 9px 10px;
-  border-radius: var(--radius-md);
-  color: var(--ink);
-  transition: background var(--transition-fast);
-}
-
-.sidebar-profile:hover { background: var(--hover); color: var(--ink); }
-.sidebar-profile .avatar { width: 32px; height: 32px; font-size: 10px; }
-.sidebar-profile span { display: grid; min-width: 0; gap: 2px; }
-.sidebar-profile strong { overflow: hidden; font-size: 12px; letter-spacing: -.02em; text-overflow: ellipsis; white-space: nowrap; }
-.sidebar-profile small { color: var(--muted); font-size: 10px; }
-
-.sidebar-navigation { display: grid; gap: 4px; }
-
 .sidebar-label,
 .card-kicker,
 .sidebar-note {
@@ -146,35 +127,6 @@
 }
 
 .sidebar-label { margin: 0 0 18px; font-weight: 700; }
-
-.nav-item {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin: 3px 0;
-  padding: 13px 15px;
-  border-radius: var(--radius-md);
-  color: var(--muted);
-  font-size: 14px;
-}
-
-.nav-item:hover,
-.nav-item.active {
-  color: var(--ink);
-  background: var(--hover);
-}
-
-.nav-item.active { font-weight: 700; }
-.nav-item.active::before {
-  position: absolute;
-  left: -14px;
-  width: 3px;
-  height: 22px;
-  border-radius: var(--radius-round);
-  background: var(--accent-strong);
-  content: '';
-}
 
 .sidebar-note {
   margin-top: auto;
@@ -261,19 +213,16 @@
   line-height: 1.5;
 }
 
-.nav-icon { width: 18px; height: 18px; flex: 0 0 18px; }
 .empty-icon { width: 22px; height: 22px; }
 
 @media (max-width: 760px) {
-  .app-layout { display: block; padding-top: 38px; }
+  .app-layout { display: block; min-height: 0; padding-top: 38px; }
   .sidebar { display: none; }
   .welcome-row { padding-bottom: 34px; }
   .avatar-large { width: 76px; height: 76px; font-size: 20px; }
 }
 
 @media (max-width: 460px) {
-  .topbar { height: 68px; padding-inline: 18px; }
-  .topbar-actions { gap: 14px; }
   .app-layout { padding: 32px 18px 50px; }
   .welcome-row { align-items: flex-start; }
   .welcome-row h1 { font-size: 42px; }

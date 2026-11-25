@@ -69,7 +69,7 @@ function CropDialog({ source, zoom, offset, busy, dialogRef, imageRef, onClose, 
   );
 }
 
-export function ProfilePage({ auth }) {
+export function ProfilePage({ auth, onLogout }) {
   const [profile, setProfile] = useState(null);
   const [form, setForm] = useState({ username: '', bio: '' });
   const [status, setStatus] = useState('');
@@ -262,6 +262,7 @@ export function ProfilePage({ auth }) {
               <p className={`ui-message ${status === 'Profile saved.' || status === 'Avatar updated.' ? 'is-success' : ''}`} role="status" aria-live="polite" aria-atomic="true">{status}</p>
             </form>
           ) : <p className="profile-status" role="status" aria-live="polite">{status || 'Loading profile...'}</p>}
+          <button type="button" className="ui-button ui-button--ghost mobile-profile-logout" onClick={onLogout}>Log out</button>
         </section>
       </div>
       {avatarEditorOpen && <AvatarEditor avatar={avatar} username={profile?.username} busy={avatarBusy} dialogRef={dialogRef} onClose={() => setAvatarEditorOpen(false)} onChooseInitials={() => openCrop(createInitialsAvatar(profile?.username))} onChooseDefault={chooseDefault} onSelectFile={selectAvatar} />}

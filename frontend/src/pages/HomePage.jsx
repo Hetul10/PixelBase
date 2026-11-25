@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Brand } from '../components/Brand';
+import { AppNavigation } from '../components/AppNavigation';
 import { getProfile } from '../services/profile';
 import './HomePage.css';
 
@@ -9,14 +10,6 @@ function Avatar({ label = 'PB', image, large = false }) {
       {image ? <img src={image} alt="" /> : label.slice(0, 2).toUpperCase()}
     </div>
   );
-}
-
-function HomeIcon() {
-  return <svg className="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 11 8-7 8 7v9H4z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" /><path d="M9 20v-5h6v5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" /></svg>;
-}
-
-function ProfileIcon() {
-  return <svg className="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.2" fill="none" stroke="currentColor" strokeWidth="1.8" /><path d="M5.5 20c.7-3.5 2.8-5.2 6.5-5.2s5.8 1.7 6.5 5.2" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>;
 }
 
 function SparkleIcon() {
@@ -65,7 +58,7 @@ function ActivityCard() {
   );
 }
 
-export function HomePage({ auth, onLogout }) {
+export function HomePage({ auth, onLogout, onCreatePost }) {
   const [profile, setProfile] = useState(null);
   const [profileLoading, setProfileLoading] = useState(true);
   const [profileError, setProfileError] = useState('');
@@ -135,16 +128,9 @@ export function HomePage({ auth, onLogout }) {
 
       <p className="phase-label">Phase 1 <span>-</span> Profile foundation</p>
       <div className="app-layout">
-        <aside className="sidebar" aria-label="Workspace navigation">
-          <a className="sidebar-profile" href="#profile">
-            <Avatar label={username} image={profile?.avatar_url} />
-            <span><strong>@{username}</strong><small>View profile</small></span>
-          </a>
-          <div className="sidebar-navigation">
-            <p className="sidebar-label">Workspace</p>
-            <a className="nav-item active" href="#" aria-current="page"><HomeIcon /><span>Home</span></a>
-            <a className="nav-item" href="#profile"><ProfileIcon /><span>My profile</span></a>
-          </div>
+        <aside className="sidebar">
+          <p className="sidebar-label">Workspace</p>
+          <AppNavigation current="home" onCreatePost={() => onCreatePost(profile)} />
           <p className="sidebar-note"><span aria-hidden="true">✦</span>Your place to share<br />what matters.</p>
         </aside>
 

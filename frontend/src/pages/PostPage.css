@@ -1,0 +1,25 @@
+.post-page {
+  --font: "Geist", ui-sans-serif, system-ui, sans-serif;
+  width: min(100% - 2rem, 42rem);
+  margin-inline: auto;
+  padding-block: 1.5rem 3rem;
+  font-family: var(--font);
+}
+
+.post-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .75rem;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1.5rem;
+}
+
+.post-page-header a { color: var(--accent); font-weight: 600; }
+.post-page-card { overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); }
+.post-page-card header, .post-page-caption, .post-page-media-message { padding: 1rem 1.25rem; }
+.post-page-card h1 { font-size: 1.125rem; line-height: 1.4; letter-spacing: normal; overflow-wrap: anywhere; }
+.post-page-card p { margin: 0; overflow-wrap: anywhere; }
+.post-page-card header p { margin-top: .25rem; color: var(--muted); font-size: .875rem; }
+.post-page-card img { display: block; width: 100%; max-height: 75dvh; object-fit: contain; background: var(--bg); }
+.post-page-caption { white-space: pre-wrap; }

@@ -1,0 +1,82 @@
+.nav-icon { width: 1.375rem; height: 1.375rem; }
+.sidebar-navigation {
+  display: grid;
+  gap: .25rem;
+}
+.mobile-navigation, .mobile-profile-logout { display: none; }
+
+.nav-item, .mobile-nav-item {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  padding: .375rem;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.nav-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 14px;
+  margin: 3px 0;
+  padding: 13px 15px;
+  border-radius: var(--radius-md);
+  color: var(--muted);
+  font-size: 14px;
+  text-align: left;
+}
+
+.nav-item .nav-icon { flex: none; width: 1.125rem; height: 1.125rem; }
+
+.nav-item:hover, .nav-item[aria-current="page"] {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.nav-item[aria-current="page"] { font-weight: 700; }
+.nav-item[aria-current="page"]::before {
+  position: absolute;
+  left: -14px;
+  width: 3px;
+  height: 22px;
+  border-radius: var(--radius-round);
+  background: var(--accent-strong);
+  content: '';
+}
+
+@media (max-width: 760px) {
+  .authenticated-app {
+    --mobile-nav-height: 3.5rem;
+    padding-bottom: calc(var(--mobile-nav-height) + env(safe-area-inset-bottom));
+  }
+
+  .authenticated-app > .app-shell { min-height: calc(100svh - var(--mobile-nav-height) - env(safe-area-inset-bottom)); }
+  .authenticated-app .topbar, .authenticated-app .post-page-header { display: none; }
+
+  .mobile-navigation {
+    position: fixed;
+    z-index: var(--z-dropdown);
+    inset: auto 0 0;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: 0 max(.75rem, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(.75rem, env(safe-area-inset-left));
+    border-top: 1px solid var(--hairline);
+    background: var(--surface);
+  }
+
+  .mobile-nav-item {
+    min-height: var(--mobile-nav-height);
+  }
+
+  .mobile-nav-item span { display: none; }
+  .mobile-nav-item:focus-visible { outline-offset: -4px; }
+  .mobile-nav-item .nav-icon { width: 1.5rem; height: 1.5rem; }
+  .mobile-nav-item[aria-current="page"], .mobile-nav-item:hover { color: var(--accent); }
+  .mobile-nav-item[aria-current="page"] .nav-icon { stroke-width: 2.5; }
+
+  .mobile-profile-logout { display: inline-flex; margin-top: 1rem; }
+}
