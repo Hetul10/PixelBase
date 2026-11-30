@@ -23,6 +23,7 @@ class UserRead(BaseModel):
 class ProfileStatsRead(BaseModel):
     post_count: int = 0
     follower_count: int = 0
+    following_count: int = 0
 
 
 class ProfileUpdate(BaseModel):

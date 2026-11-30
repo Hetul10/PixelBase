@@ -167,6 +167,7 @@ class TestPhase1EndToEnd:
         assert client.get("/api/v1/profile/stats", headers=_headers(alice_token)).json() == {
             "post_count": 0,
             "follower_count": 0,
+            "following_count": 0,
         }
 
         # 2. Alice uploads a valid photo post (202 processing).
@@ -207,8 +208,13 @@ class TestPhase1EndToEnd:
         assert client.get("/api/v1/profile/stats", headers=_headers(alice_token)).json() == {
             "post_count": 1,
             "follower_count": 1,
+            "following_count": 0,
         }
-        assert client.get("/api/v1/profile/stats", headers=_headers(bob_token)).json()["post_count"] == 0
+        assert client.get("/api/v1/profile/stats", headers=_headers(bob_token)).json() == {
+            "post_count": 0,
+            "follower_count": 0,
+            "following_count": 1,
+        }
 
         r_like = client.put(f"/api/v1/posts/{post1_id}/like", headers=_headers(bob_token))
         assert r_like.status_code == 200

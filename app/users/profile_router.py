@@ -57,7 +57,11 @@ def read_profile_stats(
     counters = db.get(UserStats, current_user.id)
     if counters is None:
         return ProfileStatsRead()
-    return ProfileStatsRead(post_count=counters.post_count, follower_count=counters.follower_count)
+    return ProfileStatsRead(
+        post_count=counters.post_count,
+        follower_count=counters.follower_count,
+        following_count=counters.following_count,
+    )
 
 
 @router.patch("", response_model=UserRead)
