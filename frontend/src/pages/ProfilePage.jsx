@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Brand } from '../components/Brand';
+import { ProfilePostGrid } from '../components/ProfilePostGrid';
 import { getDefaultAvatar, updateProfile, uploadAvatar } from '../services/profile';
 import { clampCropOffset, createInitialsAvatar, getCropSourceRect, initials } from '../utils/avatar';
 import './ProfilePage.css';
@@ -18,10 +18,6 @@ function EditIcon() {
 
 function ArrowIcon() {
   return <svg className="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>;
-}
-
-function SparkleIcon() {
-  return <svg className="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 1.6 6.4L20 11l-6.4 1.6L12 19l-1.6-6.4L4 11l6.4-1.6L12 3Z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" /></svg>;
 }
 
 function AvatarEditor({ avatar, username, busy, dialogRef, onClose, onChooseInitials, onChooseDefault, onSelectFile }) {
@@ -65,7 +61,8 @@ function CropDialog({ source, zoom, offset, busy, dialogRef, imageRef, onClose, 
   );
 }
 
-export function ProfilePage({ auth, onLogout, stats, profile, profileError, onProfileChange }) {
+export function ProfilePage({ auth, onLogout, stats, profile, profileError, onProfileChange, postsVersion, onPostPublished }) {
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [draft, setDraft] = useState(null);
   const form = draft ?? { username: profile?.username ?? '', bio: profile?.bio ?? '' };
   const [status, setStatus] = useState('');
@@ -223,37 +220,59 @@ export function ProfilePage({ auth, onLogout, stats, profile, profileError, onPr
   const dirty = profile && (form.username !== profile.username || form.bio !== (profile.bio || ''));
 
   return (
-    <main className="app-shell profile-app">
-      <header className="topbar"><Brand /><a className="profile-home-link" href="#">Back to home <ArrowIcon /></a></header>
+    <main>
       <div className="profile-layout">
         <section className="profile-hero">
           <button className={`avatar-button ${avatarBusy ? 'is-uploading' : ''}`} type="button" onClick={() => setAvatarEditorOpen(true)} title="Edit avatar">
             <div className={`profile-avatar ${avatar ? 'has-avatar' : ''}`}>{avatar ? <img src={avatar} alt={`${profile.username} avatar`} /> : initials(profile?.username)}</div>
             <span className="avatar-edit-indicator" aria-hidden="true"><EditIcon /></span>
           </button>
-          <p className="eyebrow">Public profile</p>
-          <h1>{profile?.username ? `@${profile.username}` : 'Your profile'}</h1>
-          <p className="profile-intro">A little corner of PixelBase that is entirely yours.</p>
-          <div className="profile-stats">
-            <strong>{stats?.post_count ?? '—'}</strong>
-            <span>Posts</span>
+          <div className="profile-identity">
+            <h1>{profile?.username ? `@${profile.username}` : 'Your profile'}</h1>
+            <dl className="profile-stats">
+              <div><dt>Posts</dt><dd>{stats?.post_count ?? '—'}</dd></div>
+              <div><dt>Followers</dt><dd>{stats?.follower_count ?? '—'}</dd></div>
+              <div><dt>Following</dt><dd>{stats?.following_count ?? '—'}</dd></div>
+            </dl>
+            {profile?.bio && <p className="profile-intro">{profile.bio}</p>}
           </div>
         </section>
-        <section className="edit-panel">
-          <div className="panel-heading"><div><p className="card-kicker">Profile settings</p><h2>Make it yours.</h2></div><span className="edit-mark" aria-hidden="true"><SparkleIcon /></span></div>
-          {profile ? (
-            <form className="profile-form" onSubmit={submit}>
-              <label className="ui-label" htmlFor="profile-username">Username</label>
-              <div className="input-prefix"><span>@</span><input className="ui-field" id="profile-username" name="username" value={form.username} onChange={updateField} minLength="3" maxLength="30" pattern="[a-zA-Z0-9_.]+" required /></div>
-              <label className="ui-label" htmlFor="profile-bio">Bio <small>Optional</small></label>
-              <textarea className="ui-field" id="profile-bio" name="bio" value={form.bio} onChange={updateField} maxLength="150" rows="5" placeholder="What are you making space for?" />
-              <p className="bio-count">{form.bio.length} / 150</p>
-              <button className="ui-button ui-button--primary" type="submit" disabled={busy || !dirty}>{busy ? 'Saving...' : dirty ? 'Save changes' : 'Saved'}{dirty && <ArrowIcon />}</button>
-              <p className={`ui-message ${status === 'Profile saved.' || status === 'Avatar updated.' ? 'is-success' : ''}`} role="status" aria-live="polite" aria-atomic="true">{status}</p>
-            </form>
-          ) : <p className="profile-status" role="status" aria-live="polite">{profileError || 'Loading profile...'}</p>}
-          <button type="button" className="ui-button ui-button--ghost mobile-profile-logout" onClick={onLogout}>Log out</button>
+        <section className={`edit-panel${settingsOpen ? ' is-open' : ''}`}>
+          <div className="panel-heading"><h2>Profile settings</h2></div>
+          <button
+            className="ui-button ui-button--ghost profile-settings-toggle"
+            type="button"
+            aria-controls="profile-settings-content"
+            aria-expanded={settingsOpen}
+            onClick={() => setSettingsOpen((open) => !open)}
+          >
+            Profile settings
+          </button>
+          <div className="profile-settings-content" id="profile-settings-content">
+            {profile ? (
+              <form className="profile-form" onSubmit={submit}>
+                <label className="ui-label" htmlFor="profile-username">Username</label>
+                <div className="input-prefix"><span>@</span><input className="ui-field" id="profile-username" name="username" value={form.username} onChange={updateField} minLength="3" maxLength="30" pattern="[a-zA-Z0-9_.]+" required /></div>
+                <label className="ui-label" htmlFor="profile-bio">Bio <small>Optional</small></label>
+                <textarea className="ui-field" id="profile-bio" name="bio" value={form.bio} onChange={updateField} maxLength="150" rows="5" placeholder="What are you making space for?" />
+                <p className="bio-count">{form.bio.length} / 150</p>
+                <button className="ui-button ui-button--primary" type="submit" disabled={busy || !dirty}>{busy ? 'Saving...' : dirty ? 'Save changes' : 'Saved'}{dirty && <ArrowIcon />}</button>
+                <p className={`ui-message ${status === 'Profile saved.' || status === 'Avatar updated.' ? 'is-success' : ''}`} role="status" aria-live="polite" aria-atomic="true">{status}</p>
+              </form>
+            ) : <p className="profile-status" role="status" aria-live="polite">{profileError || 'Loading profile...'}</p>}
+            <button type="button" className="ui-button ui-button--ghost mobile-profile-logout" onClick={onLogout}>Log out</button>
+          </div>
         </section>
+        {profile && (
+          <div className="profile-gallery">
+            <ProfilePostGrid
+              auth={auth}
+              username={profile.username}
+              revision={postsVersion}
+              onPublished={onPostPublished}
+            />
+          </div>
+        )}
       </div>
       {avatarEditorOpen && <AvatarEditor avatar={avatar} username={profile?.username} busy={avatarBusy} dialogRef={dialogRef} onClose={() => setAvatarEditorOpen(false)} onChooseInitials={() => openCrop(createInitialsAvatar(profile?.username))} onChooseDefault={chooseDefault} onSelectFile={selectAvatar} />}
       {cropSource && <CropDialog source={cropSource} zoom={cropZoom} offset={cropOffset} busy={avatarBusy} dialogRef={dialogRef} imageRef={cropImageRef} onClose={() => setCropSource('')} onImageLoad={handleCropImageLoad} onZoomIn={() => setCropZoomAndOffset(cropZoomRef.current + .15)} onZoomOut={() => setCropZoomAndOffset(cropZoomRef.current - .15)} onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={endDrag} onWheel={handleCropWheel} onConfirm={confirmCrop} />}

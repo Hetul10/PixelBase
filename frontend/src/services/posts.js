@@ -26,3 +26,21 @@ export function getPost(auth, postId, signal) {
     signal,
   });
 }
+
+export function listUserPosts(auth, username, { cursor, limit }, signal) {
+  const query = new URLSearchParams({ limit });
+  if (cursor) query.set('cursor', cursor);
+
+  return apiRequest(`/users/${encodeURIComponent(username)}/posts?${query}`, {
+    headers: { Authorization: `Bearer ${auth.access_token}` },
+    signal,
+  });
+}
+
+export function deletePost(auth, postId, signal) {
+  return apiRequest(`/posts/${postId}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${auth.access_token}` },
+    signal,
+  });
+}

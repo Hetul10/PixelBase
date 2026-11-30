@@ -16,7 +16,7 @@ function PhotoIcon() {
   );
 }
 
-export function CreatePostDialog({ auth, username, avatarUrl, onDismiss, onPublished }) {
+export function CreatePostDialog({ auth, username, avatarUrl, onDismiss, onPostChange }) {
   const dialogRef = useRef(null);
   const inputRef = useRef(null);
   const uploadRef = useRef(null);
@@ -34,10 +34,6 @@ export function CreatePostDialog({ auth, username, avatarUrl, onDismiss, onPubli
   const processing = post?.status === 'processing';
   const published = post?.status === 'published';
   const processingId = processing ? post.id : null;
-  useEffect(() => {
-    if (published) onPublished();
-  }, [onPublished, published]);
-
   useEffect(() => {
     const dialog = dialogRef.current;
     dialog.showModal();
@@ -67,6 +63,7 @@ export function CreatePostDialog({ auth, username, avatarUrl, onDismiss, onPubli
         if (controller.signal.aborted) return;
         if (updatedPost.status !== 'processing') {
           setPost(updatedPost);
+          onPostChange(updatedPost);
           if (updatedPost.status !== 'published') {
             keyRef.current = null;
             setError('Your photo could not be prepared. Try again or choose another photo.');
@@ -88,7 +85,7 @@ export function CreatePostDialog({ auth, username, avatarUrl, onDismiss, onPubli
       controller.abort();
       window.clearTimeout(timer);
     };
-  }, [auth, processingId, statusAttempt]);
+  }, [auth, onPostChange, processingId, statusAttempt]);
 
   function selectPhoto(files) {
     if (!files.length) return;
@@ -123,7 +120,10 @@ export function CreatePostDialog({ auth, username, avatarUrl, onDismiss, onPubli
       const nextPost = await createPhotoPost(auth, {
         photo, caption, location, key: keyRef.current,
       }, AbortSignal.any([controller.signal, timeout]));
-      if (!controller.signal.aborted) setPost(nextPost);
+      if (!controller.signal.aborted) {
+        setPost(nextPost);
+        onPostChange(nextPost);
+      }
     } catch (requestError) {
       if (!controller.signal.aborted) {
         const message = timeout.aborted ? 'The upload timed out. Try again to finish publishing.' : requestError.message;
