@@ -134,6 +134,7 @@ def _seed_processing_post(
     caption: str = "Secret user caption",
     source_key: str | None = None,
     create_user_stats: bool = True,
+    available_at: datetime | None = None,
 ) -> tuple[int, int, int, int, str]:
     key = source_key or make_upload_key(f"uuid-{username}")
     with SessionFactory() as db:
@@ -175,6 +176,7 @@ def _seed_processing_post(
             "post",
             post.id,
             {"post_id": post.id, "media_id": media.id},
+            available_at=available_at,
         )
         db.flush()
         ids = (user.id, post.id, media.id, event.id, key)
@@ -321,13 +323,12 @@ class TestRetriesAndTerminalFailure:
         monkeypatch.setattr(svc_mod.settings, "post_worker_backoff_initial_seconds", 5)
         monkeypatch.setattr(svc_mod.settings, "post_worker_backoff_cap_seconds", 60)
 
+        t0 = datetime(2026, 11, 25, 12, 0, 0, tzinfo=timezone.utc)
         user_id, post_id, media_id, event_id, source_key = _seed_processing_post(
-            SessionFactory, caption="TOP_SECRET_CAPTION"
+            SessionFactory, caption="TOP_SECRET_CAPTION", available_at=t0
         )
         # Corrupt non-image bytes.
         storage.objects[source_key] = b"<svg>not allowed</svg>"
-
-        t0 = datetime(2026, 11, 25, 12, 0, 0, tzinfo=timezone.utc)
 
         # Attempt 1 -> retryable failure (5s backoff).
         assert run_once(session_factory=SessionFactory, worker_id="w1", now=t0) is True
@@ -487,12 +488,11 @@ class TestLeaseReclaimAndRenewal:
         storage = FakeStorage()
         _patch_storage(monkeypatch, storage)
 
+        t0 = datetime(2026, 11, 25, 10, 0, 0, tzinfo=timezone.utc)
         user_id, post_id, media_id, event_id, source_key = _seed_processing_post(
-            SessionFactory, username="leaseuser"
+            SessionFactory, username="leaseuser", available_at=t0
         )
         storage.objects[source_key] = _make_jpeg_bytes()
-
-        t0 = datetime(2026, 11, 25, 10, 0, 0, tzinfo=timezone.utc)
 
         # Worker A claims with a 30s lease and then "crashes".
         with SessionFactory() as db:
@@ -524,8 +524,8 @@ class TestLeaseReclaimAndRenewal:
 
     def test_renew_event_lease_succeeds_only_for_holder(self, db_setup):
         _, SessionFactory = db_setup
-        _, _, _, event_id, _ = _seed_processing_post(SessionFactory, username="renewuser")
         t0 = datetime(2026, 11, 25, 10, 0, 0, tzinfo=timezone.utc)
+        _, _, _, event_id, _ = _seed_processing_post(SessionFactory, username="renewuser", available_at=t0)
 
         with SessionFactory() as db:
             claim_next_event(db, worker_id="holder", lease_seconds=30, now=t0)
@@ -729,8 +729,10 @@ class TestPacketDHardening:
         storage = FakeStorage()
         _patch_storage(monkeypatch, storage)
 
-        _, post_id, _, event_id, source_key = _seed_processing_post(SessionFactory, username="retryclear")
         t0 = datetime(2026, 11, 25, 12, 0, 0, tzinfo=timezone.utc)
+        _, post_id, _, event_id, source_key = _seed_processing_post(
+            SessionFactory, username="retryclear", available_at=t0
+        )
 
         # Attempt 1 fails because source object is missing -> sets last_error.
         assert run_once(session_factory=SessionFactory, worker_id="w1", now=t0) is True

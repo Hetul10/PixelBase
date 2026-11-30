@@ -475,14 +475,13 @@ class TestMediaCleanupWorker:
             thumbnail_key="posts/77/77/thumb.webp",
         )
 
+        t0 = datetime(2026, 11, 25, 1, 0, 0, tzinfo=timezone.utc)
         with SessionLocal() as db:
             ev = enqueue_event(
-                db, EVENT_MEDIA_CLEANUP_REQUESTED, "post", post_id, {"post_id": post_id}
+                db, EVENT_MEDIA_CLEANUP_REQUESTED, "post", post_id, {"post_id": post_id}, available_at=t0
             )
             db.commit()
             ev_id = ev.id
-
-        t0 = datetime(2026, 11, 25, 1, 0, 0, tzinfo=timezone.utc)
 
         # Attempt 1 -> retryable backoff, media NOT marked deleted, post still deleted & invisible.
         assert run_once(session_factory=SessionLocal, worker_id="w1", now=t0) is True
