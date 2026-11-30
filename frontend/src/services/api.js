@@ -14,7 +14,9 @@ export async function apiRequest(path, options = {}) {
   if (!response.ok) {
     const message = await getErrorMessage(response, 'Something went wrong. Please try again.');
     logger.error('API request failed', { path, status: response.status, message });
-    throw new Error(message);
+    const error = new Error(message);
+    error.status = response.status;
+    throw error;
   }
   if (response.status === 204) return null;
   return response.json();
